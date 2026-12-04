@@ -1,0 +1,52 @@
+# ---- 通用 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.swp
+*~
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.kiro/tmp*
+.cursor/
+.trae/
+
+# ---- 密钥与本地配置（绝不提交）----
+.env
+.env.*
+!.env.example
+!.env.development
+!.env.production
+*.pem
+*.key
+*.p12
+*.jks
+server/src/main/resources/application-local.yml
+server/config/
+
+# ---- 后端 server（Maven）----
+server/target/
+server/.mvn/wrapper/maven-wrapper.jar
+server/uploads/
+server/logs/
+
+# ---- 前端 web / admin ----
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.local
+.vite/
+.eslintcache
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# ---- 部署运行时数据 ----
+deploy/data/
+deploy/backup/

@@ -1,0 +1,111 @@
+# SGAA 校友会网站 · 一期正式工程（sgaa-app）
+
+> **本文档负责**：本仓库的目录结构、本地启动、构建与部署方式，以及文档索引。
+> **不负责**：功能需求（见原型仓库 `sgaa/SPEC.md`、`sgaa/PHASE1_REQUIREMENTS.md`）、协作规则（见 [`AGENTS.md`](AGENTS.md)）。
+
+原型与需求文档在原型仓库 `D:\code\sgaa`（下文写作 `sgaa/`），只作参考，不在本仓库修改。开工前先读 [`AGENTS.md`](AGENTS.md) 第 0 节。
+
+## 目录结构
+
+| 目录 | 内容 | 技术栈 |
+| :--- | :--- | :--- |
+| [`server/`](server) | 后端接口，承担全部权限与内容校验 | JDK 21、Spring Boot 4.2、MyBatis-Plus 3.5.18、MySQL 8、Redis、Flyway |
+| [`web/`](web) | 会员网站，手机优先，挂在站点根路径 `/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Vant 4 |
+| [`admin/`](admin) | 管理后台，桌面优先，挂在 `/admin/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Element Plus |
+| [`deploy/`](deploy) | 部署相关：Nginx 配置，后续加入编排与备份脚本 | Nginx |
+
+### 路由
+
+Nginx 按路径路由，配置见 [`deploy/nginx/sgaa.conf`](deploy/nginx/sgaa.conf)：
+
+| 路径 | 去向 |
+| :--- | :--- |
+| `/` | 会员网站 `web/dist`，未命中的路径回落到 `index.html` |
+| `/admin/` | 管理后台 `admin/dist`，未命中的路径回落到 `/admin/index.html` |
+| `/api/` | 后端 `127.0.0.1:8080`，后端 `context-path` 为 `/api`，原样转发 |
+| `/uploads/` | 开发期本地图片（正式环境图片在 COS） |
+
+两个前端都用 history 模式（真实路径），因为微信分享和 JS-SDK 签名需要不带 `#` 的地址。
+
+### 登录态
+
+双令牌（一期计划“选型 · 登录态”，已确认）：access JWT 约 15 分钟，前端只放内存、随 `Authorization` 请求头发送；refresh token 放在 `HttpOnly + Secure + SameSite=Strict` 的 Cookie 里，Cookie 路径限定为 `/api/auth/refresh`。前端的处理在 `web/src/api/http.ts` 与 `admin/src/api/http.ts`：收到 401 自动刷新一次再重试。前台、后台和网站同源，所以 Cookie 不需要跨域设置。
+
+## 本地开发
+
+需要：JDK 21、Maven 3.9+、Node.js 22+、MySQL 8、Redis。
+
+### 1. 后端
+
+```bash
+# 建库（首次）
+mysql -uroot -p -e "CREATE DATABASE sgaa DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER 'sgaa'@'localhost' IDENTIFIED BY '<本地密码>'; GRANT ALL ON sgaa.* TO 'sgaa'@'localhost';"
+
+cd server
+# 默认 profile 为 dev，连接本机 MySQL / Redis；密码通过环境变量传入
+DB_PASSWORD=<本地密码> mvn spring-boot:run
+```
+
+Windows PowerShell 下用 `$env:DB_PASSWORD="<本地密码>"; mvn spring-boot:run`。启动后访问 <http://localhost:8080/api/health>。
+
+### 2. 会员网站
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:5173 ，/api 代理到 8080
+```
+
+### 3. 管理后台
+
+```bash
+cd admin
+npm install
+npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
+```
+
+## 配置与环境
+
+两套环境只换配置不换代码（`sgaa/PHASE1_REQUIREMENTS.md` 4.4 节）。
+
+| Profile | 用途 | 配置文件 |
+| :--- | :--- | :--- |
+| `dev` | 本机开发、个人测试服务器（公网 IP、微信测试号、图片存本地） | `server/src/main/resources/application-dev.yml` |
+| `prod` | 单位正式服务器（备案域名、HTTPS、正式服务号、图片存 COS） | `server/src/main/resources/application-prod.yml` |
+
+通过环境变量 `SPRING_PROFILES_ACTIVE` 切换。密钥、数据库密码、微信 AppSecret 等只从环境变量读取，仓库中不保存任何真实值。主要环境变量：
+
+| 变量 | 说明 |
+| :--- | :--- |
+| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接 |
+| `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` | Redis 连接 |
+| `SGAA_JWT_SECRET` | access JWT 签名密钥，至少 32 字节随机串；测试与正式环境必须不同 |
+| `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
+| `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
+| `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |
+| `WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_TOKEN`、`WECHAT_AES_KEY` | 微信测试号 / 正式服务号参数 |
+| `COS_REGION`、`COS_BUCKET`、`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_PUBLIC_URL_PREFIX` | 正式环境对象存储 |
+
+## 构建与部署
+
+```bash
+mvn -f server/pom.xml package          # server/target/sgaa-server-*.jar
+npm --prefix web run build             # web/dist
+npm --prefix admin run build           # admin/dist
+```
+
+服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。Docker Compose 编排在 M0 阶段补充到 `deploy/`。
+
+## 文档索引
+
+| 文档 | 负责的内容 | 什么时候读 |
+| :--- | :--- | :--- |
+| [`AGENTS.md`](AGENTS.md) | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
+| `README.md`（本文） | 目录结构、本地开发、配置与部署 | 第一次拉取代码时 |
+| [`server/src/main/resources/db/migration/README.md`](server/src/main/resources/db/migration/README.md) | Flyway 脚本命名与修改规则 | 改表结构之前 |
+| `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、功能模块、原型数据模型 | 实现任何功能之前 |
+| `sgaa/PHASE1_REQUIREMENTS.md` | 一期需求：范围、微信对接、登录与账号、通知、环境与迁移、备案 | 实现任何功能之前，与 `SPEC.md` 冲突时以它为准 |
+| `sgaa/DESIGN.md` | 设计变量、排版标尺、组件约定、视觉底线 | 写任何界面之前 |
+| `sgaa/design/mobile/README.md` | 手机端版面规范（导航、触控、安全区、状态页），设计稿是同目录 `index.html` | 写 `web/` 页面之前 |
+| `sgaa/WALKTHROUGH.md` | 功能走查清单，可当验收用例 | 自测与验收时 |
+| [一期开发与上线计划](https://claude.ai/artifact/9RRdLCMmbTbRqajsxheWdP) | 技术选型、模块划分、里程碑、上线检查清单 | 排期与验收时 |

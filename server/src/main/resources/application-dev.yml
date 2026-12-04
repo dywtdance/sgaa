@@ -1,0 +1,37 @@
+# 测试环境（个人测试服务器，公网 IP，微信测试号）。
+# 本机开发时可直接用默认值连本机 MySQL / Redis；服务器上用环境变量覆盖。
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/sgaa?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:sgaa}
+    password: ${DB_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+sgaa:
+  auth:
+    # 测试环境专用密钥（至少 32 字节随机串），只从环境变量读取
+    jwt-secret: ${SGAA_JWT_SECRET:}
+    # 测试服务器只有 http（公网 IP），Secure Cookie 在 http 下不会被浏览器保存，所以测试环境关闭
+    refresh-cookie:
+      secure: ${SGAA_COOKIE_SECURE:false}
+  # 站点对外地址，用于拼接分享链接、微信回调等；测试环境为 http://<公网IP>
+  public-base-url: ${SGAA_PUBLIC_BASE_URL:http://localhost:5173}
+  storage:
+    type: local
+    local:
+      root-dir: ${SGAA_UPLOAD_DIR:./uploads}
+      public-url-prefix: ${SGAA_UPLOAD_URL_PREFIX:/uploads}
+  wechat:
+    # 微信测试号参数，只从环境变量读取
+    app-id: ${WECHAT_APP_ID:}
+    app-secret: ${WECHAT_APP_SECRET:}
+    token: ${WECHAT_TOKEN:}
+    aes-key: ${WECHAT_AES_KEY:}
+
+logging:
+  level:
+    org.sgaa: debug

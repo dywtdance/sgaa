@@ -1,0 +1,43 @@
+# 正式环境（单位服务器，已备案域名 + HTTPS，正式服务号）。
+# 所有值必须由服务器环境变量提供，缺失即启动失败，避免误用测试参数。
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+
+sgaa:
+  auth:
+    # 正式环境密钥，与测试环境不同
+    jwt-secret: ${SGAA_JWT_SECRET}
+    refresh-cookie:
+      secure: true
+  public-base-url: ${SGAA_PUBLIC_BASE_URL}
+  storage:
+    type: cos
+    cos:
+      region: ${COS_REGION}
+      bucket: ${COS_BUCKET}
+      secret-id: ${COS_SECRET_ID}
+      secret-key: ${COS_SECRET_KEY}
+      # 绑定已备案的自定义域名，例如 https://img.<正式域名>
+      public-url-prefix: ${COS_PUBLIC_URL_PREFIX}
+  wechat:
+    app-id: ${WECHAT_APP_ID}
+    app-secret: ${WECHAT_APP_SECRET}
+    token: ${WECHAT_TOKEN}
+    aes-key: ${WECHAT_AES_KEY}
+
+logging:
+  level:
+    root: info
+  file:
+    name: ${SGAA_LOG_FILE:/var/log/sgaa/server.log}
+  logback:
+    rollingpolicy:
+      max-history: 30

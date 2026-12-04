@@ -1,0 +1,52 @@
+/*
+ * 设计变量。权威出处是原型仓库 DESIGN.md 第 3 节，数值取自原型 styles.css 的 :root。
+ * 修改设计变量时先改 DESIGN.md，再同步这里和 web/src/styles/tokens.css。
+ */
+:root {
+  --bg-page: #f6f5f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f6f5;
+  --bg-muted: #efedeb;
+  --border-hairline: #e9e6e3;
+  --border-strong: #d4cfca;
+  --text-primary: #1c1919;
+  --text-secondary: #524d4d;
+  --text-muted: #696363;
+  --accent: #d7191a;
+  --accent-hover: #b81415;
+  --accent-soft: #fcf1f1;
+  --ok-text: #15803d;
+  --ok-bg: #ecfdf3;
+  --warn-text: #b45309;
+  --warn-bg: #fffbeb;
+  --off-text: #57534e;
+  --off-bg: #f3f3f2;
+  --text-strong: var(--text-primary);
+  --text: #2e2a2a;
+  --border-color: var(--border-hairline);
+  --shadow-sm: 0 1px 4px rgba(28, 25, 25, 0.04);
+  --shadow-md: 0 12px 32px rgba(28, 25, 25, 0.08);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  /* 字号阶（UI 最小 13px） */
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-base: 15px;
+  --fs-md: 17px;
+  --fs-lg: 20px;
+  --fs-xl: 24px;
+  --fs-2xl: 30px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-num: "SF Pro Text", "Segoe UI", "PingFang SC", -apple-system, sans-serif;
+}

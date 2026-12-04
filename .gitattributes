@@ -1,0 +1,15 @@
+# 仓库内统一 LF，Windows 检出后由 Git 按需转换；脚本类文件固定换行，避免在服务器上执行出错
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.sh  text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.jar binary

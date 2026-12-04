@@ -1,0 +1,58 @@
+/* 全局基础样式。Vant 主题色映射到设计变量。 */
+:root {
+  --van-primary-color: var(--accent);
+  --van-danger-color: var(--accent);
+  --van-text-color: var(--text-primary);
+  --van-text-color-2: var(--text-muted);
+  --van-background: var(--bg-page);
+  --van-font-size-sm: var(--fs-xs);
+  --van-font-size-md: var(--fs-sm);
+  --van-font-size-lg: var(--fs-base);
+  /* 底部标签栏：56px，文字 13px（sgaa/design/mobile/README.md 2.1 节） */
+  --van-tabbar-height: 56px;
+  --van-tabbar-item-font-size: var(--fs-xs);
+  --van-tabbar-item-icon-size: 24px;
+  --van-tabbar-item-active-color: var(--accent);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+.page {
+  min-height: 100vh;
+}
+
+/* 给固定在底部的标签栏和安全区留出空间 */
+.page--with-tabbar {
+  padding-bottom: calc(var(--van-tabbar-height) + env(safe-area-inset-bottom));
+}
+
+/* 当前标签加粗 */
+.app-tabbar .van-tabbar-item--active {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

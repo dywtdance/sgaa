@@ -1,0 +1,60 @@
+# 公共配置。与环境有关的值（地址、密钥、域名、存储方式）只放在 application-dev.yml / application-prod.yml，
+# 且一律通过环境变量注入，仓库里不出现真实密钥（AGENTS.md 第 5 节）。
+spring:
+  application:
+    name: sgaa-server
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  # Nginx 把 /api/ 原样转发到后端，后端统一挂在 /api 下
+  servlet:
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      force: true
+  # 位于 Nginx 之后，信任其转发的协议与客户端 IP
+  forward-headers-strategy: framework
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+sgaa:
+  # 登录态：双令牌（一期计划“选型 · 登录态”）。access JWT 放请求头；refresh token 放 HttpOnly Cookie，
+  # 只发往刷新接口，服务端只存其哈希、每次刷新轮换。签名密钥在各环境配置里，测试与正式不同。
+  auth:
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    refresh-cookie:
+      name: sgaa_rt
+      path: /api/auth/refresh
+      same-site: Strict
+  # 文件存储：local（开发期，服务器本地目录 + Nginx）或 cos（正式环境）
+  storage:
+    type: local
