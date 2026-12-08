@@ -1,0 +1,7 @@
+# 方式 B（直接安装）专用：MySQL 只监听本机。
+# 复制到 /etc/mysql/mysql.conf.d/zz-sgaa-native.cnf（见 deploy/README.md 第 4.2 节）。
+# Docker 方式不用这个文件：容器内必须监听所有地址，由端口映射 127.0.0.1:3306 限制访问。
+
+[mysqld]
+bind-address        = 127.0.0.1
+mysqlx-bind-address = 127.0.0.1

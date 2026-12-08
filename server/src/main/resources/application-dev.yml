@@ -1,15 +1,18 @@
 # 测试环境（个人测试服务器，公网 IP，微信测试号）。
-# 本机开发时可直接用默认值连本机 MySQL / Redis；服务器上用环境变量覆盖。
+# 默认值对应“本机开发”：经 SSH 隧道连测试服务器上的 sgaa_dev 库与 Redis 1 号库（deploy/README.md 第 6 节），
+# 只需传入 DB_PASSWORD、REDIS_PASSWORD。部署在测试服务器上的后端用环境变量改连 sgaa_test 与 Redis 0 号库。
+# allowPublicKeyRetrieval：MySQL 8.4 默认 caching_sha2_password，不走 SSL 时需要它；链路已由 SSH 隧道或本机回环保护。
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/sgaa?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
-    username: ${DB_USERNAME:sgaa}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/sgaa_dev?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:sgaa_dev}
     password: ${DB_PASSWORD:}
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:1}
 
 sgaa:
   auth:

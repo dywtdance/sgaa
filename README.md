@@ -12,7 +12,8 @@
 | [`server/`](server) | 后端接口，承担全部权限与内容校验 | JDK 21、Spring Boot 4.2、MyBatis-Plus 3.5.18、MySQL 8、Redis、Flyway |
 | [`web/`](web) | 会员网站，手机优先，挂在站点根路径 `/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Vant 4 |
 | [`admin/`](admin) | 管理后台，桌面优先，挂在 `/admin/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Element Plus |
-| [`deploy/`](deploy) | 部署相关：Nginx 配置，后续加入编排与备份脚本 | Nginx |
+| [`docs/`](docs) | 工程文档：数据库设计等 | Markdown |
+| [`deploy/`](deploy) | 部署相关：Docker Compose 编排（MySQL、Redis）、Nginx 配置，后续加入后端容器与备份脚本 | Docker Compose、Nginx |
 
 ### 路由
 
@@ -33,20 +34,22 @@ Nginx 按路径路由，配置见 [`deploy/nginx/sgaa.conf`](deploy/nginx/sgaa.c
 
 ## 本地开发
 
-需要：JDK 21、Maven 3.9+、Node.js 22+、MySQL 8、Redis。
+需要：JDK 21、Maven 3.9+、Node.js 22+，以及能 SSH 登录测试服务器。MySQL 8.4 和 Redis 8 跑在测试服务器上：默认用 Docker，也可以直接安装（运维备用），两种方式对后端等价。
 
 ### 1. 后端
 
-```bash
-# 建库（首次）
-mysql -uroot -p -e "CREATE DATABASE sgaa DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER 'sgaa'@'localhost' IDENTIFIED BY '<本地密码>'; GRANT ALL ON sgaa.* TO 'sgaa'@'localhost';"
+本机不装 MySQL 和 Redis，开发时经 SSH 隧道连接测试服务器上的 `sgaa_dev` 库与 Redis 1 号库。服务器安装与隧道命令见 [`deploy/README.md`](deploy/README.md)。
 
+```powershell
+# 窗口一：保持隧道
+ssh -N -L 3306:127.0.0.1:3306 -L 6379:127.0.0.1:6379 <用户>@<服务器IP>
+
+# 窗口二：启动后端（默认 profile 为 dev，启动时 Flyway 自动建表）
 cd server
-# 默认 profile 为 dev，连接本机 MySQL / Redis；密码通过环境变量传入
-DB_PASSWORD=<本地密码> mvn spring-boot:run
+$env:DB_PASSWORD="<sgaa_dev 密码>"; $env:REDIS_PASSWORD="<Redis 密码>"; mvn spring-boot:run
 ```
 
-Windows PowerShell 下用 `$env:DB_PASSWORD="<本地密码>"; mvn spring-boot:run`。启动后访问 <http://localhost:8080/api/health>。
+启动后访问 <http://localhost:8080/api/health>。
 
 ### 2. 会员网站
 
@@ -77,8 +80,8 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 
 | 变量 | 说明 |
 | :--- | :--- |
-| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接 |
-| `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` | Redis 连接 |
+| `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；dev 默认连 `sgaa_dev` |
+| `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE` | Redis 连接；dev 默认 1 号库，测试站点和正式环境用 0 号库 |
 | `SGAA_JWT_SECRET` | access JWT 签名密钥，至少 32 字节随机串；测试与正式环境必须不同 |
 | `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
@@ -94,7 +97,7 @@ npm --prefix web run build             # web/dist
 npm --prefix admin run build           # admin/dist
 ```
 
-服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。Docker Compose 编排在 M0 阶段补充到 `deploy/`。
+服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 已用 `deploy/docker-compose.yml` 编排（见 `deploy/README.md`），Nginx 与后端容器在 M0 后续补充。
 
 ## 文档索引
 
@@ -102,6 +105,8 @@ npm --prefix admin run build           # admin/dist
 | :--- | :--- | :--- |
 | [`AGENTS.md`](AGENTS.md) | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
 | `README.md`（本文） | 目录结构、本地开发、配置与部署 | 第一次拉取代码时 |
+| [`deploy/README.md`](deploy/README.md) | 测试服务器安装 MySQL、Redis（Docker 或直接安装）；本机经 SSH 隧道连接 | 第一次搭环境时 |
+| [`docs/database.md`](docs/database.md) | 数据库设计约定、表关系、设计决定记录；逐列定义见 Flyway 脚本 | 写任何涉及数据的代码之前 |
 | [`server/src/main/resources/db/migration/README.md`](server/src/main/resources/db/migration/README.md) | Flyway 脚本命名与修改规则 | 改表结构之前 |
 | `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、功能模块、原型数据模型 | 实现任何功能之前 |
 | `sgaa/PHASE1_REQUIREMENTS.md` | 一期需求：范围、微信对接、登录与账号、通知、环境与迁移、备案 | 实现任何功能之前，与 `SPEC.md` 冲突时以它为准 |

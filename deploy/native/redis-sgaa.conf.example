@@ -1,0 +1,17 @@
+# 方式 B（直接安装）专用：Redis 附加配置。
+# 复制为 /etc/redis/sgaa.conf，把 requirepass 换成 deploy/.env 里的 REDIS_PASSWORD，
+# 再在 /etc/redis/redis.conf 末尾加一行 `include /etc/redis/sgaa.conf`（见 deploy/README.md 第 4.3 节）。
+#
+# 取值与 docker-compose.yml 中 redis 的 command 参数保持一致，改一处须同步另一处。
+
+bind 127.0.0.1 -::1
+protected-mode yes
+port 6379
+
+requirepass CHANGE_ME
+
+# Redis 里只放临时数据（验证码、限流计数、微信 access_token 等），不持久化
+maxmemory 256mb
+maxmemory-policy allkeys-lru
+save ""
+appendonly no

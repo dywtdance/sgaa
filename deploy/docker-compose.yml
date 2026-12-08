@@ -1,0 +1,78 @@
+# SGAA 测试服务器编排（docker compose）
+# 目前只有 MySQL 与 Redis；Nginx 与后端在 M0 后续补充进来。正式服务器用同一份文件，只换 .env。
+#
+# 安全要点：端口只绑定 127.0.0.1，绝不对公网开放。
+# Docker 会绕过 ufw / firewalld，所以必须在这里绑定本机地址，不能指望防火墙。
+# 本机开发通过 SSH 隧道连接，见 deploy/README.md 第 6 节。
+# 不用 Docker 时的等价做法（直接安装，运维备用）见 deploy/README.md 第 4 节。
+#
+# 内存上限按 2 核 4G 分配（一期计划“部署与资源分配”）：MySQL 约 1.2G、Redis 约 0.3G，
+# 后端约 1.4G、Nginx 与系统约 0.5G，另开 2G 交换分区。
+
+name: sgaa
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: sgaa-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      # 下面两个只在首次初始化时由 mysql/init 脚本使用
+      SGAA_DEV_DB_PASSWORD: ${SGAA_DEV_DB_PASSWORD:?请在 .env 中设置 SGAA_DEV_DB_PASSWORD}
+      SGAA_TEST_DB_PASSWORD: ${SGAA_TEST_DB_PASSWORD:?请在 .env 中设置 SGAA_TEST_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 1200m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:8
+    container_name: sgaa-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      # 供容器内 redis-cli（健康检查）认证使用
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+    # Redis 里只放临时数据（验证码、限流计数、微信 access_token 等），不需要持久化
+    # 取值与 native/redis-sgaa.conf.example 保持一致，改一处须同步另一处
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    ports:
+      - "127.0.0.1:6379:6379"
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

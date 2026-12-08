@@ -18,6 +18,8 @@
 | :--- | :--- | :--- |
 | `AGENTS.md`（本文） | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
 | `README.md` | 本仓库目录结构、本地启动、部署方式 | 第一次拉取代码时 |
+| `deploy/README.md` | 测试服务器安装与本机连接方式 | 第一次搭环境、改部署时 |
+| `docs/database.md` | 数据库设计约定、表关系、设计决定记录 | 写任何涉及数据的代码之前 |
 | `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、12 个功能模块、原型数据模型 | 实现任何功能之前 |
 | `sgaa/PHASE1_REQUIREMENTS.md` | 一期相对原型的**变更**：范围、微信对接、登录与账号、通知、正式环境、备案、待确认事项 | 实现任何功能之前。与 `sgaa/SPEC.md` 冲突时以它为准 |
 | `sgaa/DESIGN.md` | 设计变量、排版标尺、组件约定、视觉底线 | 写任何界面样式之前 |
@@ -43,7 +45,8 @@
 | 环境与部署、迁移 | `sgaa/PHASE1_REQUIREMENTS.md` 4.4 节；本仓库的落地方式见 `README.md` |
 | 待确认事项及其结论 | `sgaa/PHASE1_REQUIREMENTS.md` 第 7 节 |
 | 演示步骤 | `sgaa/WALKTHROUGH.md` |
-| 数据库表结构 | `server/src/main/resources/db/migration/` 下的 Flyway 脚本 |
+| 数据库表结构（逐列定义） | `server/src/main/resources/db/migration/` 下的 Flyway 脚本 |
+| 数据库设计约定、表关系与决定记录 | `docs/database.md` |
 
 发现两份文档说法不一致时：一期范围内以 `sgaa/PHASE1_REQUIREMENTS.md` 为准；需要修正原型仓库的文档时按 0.0 节处理。
 
@@ -57,6 +60,7 @@
 | `web/` | 前端（会员网站） | 版面以 `sgaa/design/mobile/README.md` 与设计稿 v2 为准；样式守住第 2 节的视觉底线 |
 | `admin/` | 前端（管理后台） | 同上，桌面优先、手机可用 |
 | `deploy/` | 全体 | Nginx、编排、备份脚本；改前登记 |
+| `docs/` | 全体 | 工程文档；改前登记。`docs/database.md` 的表结构变更必须与新的 Flyway 脚本同时提交 |
 | `AGENTS.md` | 全体 | 只增不删既有规则；新增规则要有章节号；改前登记 |
 | `README.md` | 全体 | 只维护目录结构、快速开始和文档索引；改前登记 |
 | `D:\code\sgaa\` 下所有文件 | 原型（只读） | 见 0.0 节，不改 |
@@ -69,6 +73,9 @@
 | :--- | :--- | :--- | :--- |
 | `AGENTS.md`、`README.md` | 全文 | 从原型仓库复制并按 `server/`、`web/`、`admin/` 新结构改写路径 | 已完成 |
 | `AGENTS.md`、`README.md` | 0.1、0.2、0.3 节，第 3 节第 3、4 条，第 5 节 | 对齐双令牌登录态与 `design/mobile/README.md` | 已完成 |
+| `docs/database.md`、`db/migration/V1`、`V2`、`AGENTS.md` 0.1 与 0.2 节、`README.md` 文档索引 | 新建 | 一期数据库设计（31 张表）与预置数据 | 已完成 |
+| `deploy/`、`application-dev.yml`、`application-prod.yml`、`README.md` 本地开发 | 新建 / 修改 | 测试服务器 Docker Compose 运行 MySQL 8.4 与 Redis 8；本机经 SSH 隧道连接 | 已完成 |
+| `deploy/README.md`、`deploy/native/`、`deploy/mysql/init/` | 新建 / 修改 | 增加直接安装 MySQL 与 Redis 的运维备用方式，与 Docker 方式等价 | 已完成 |
 
 ### 0.5 写文档的约定
 

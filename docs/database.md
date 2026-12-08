@@ -1,0 +1,184 @@
+# 数据库设计说明（docs/database.md）
+
+> **本文档负责**：一期数据库的整体结构、设计约定、表之间的关系，以及每项设计决定的来由。
+> **不负责**：逐列的类型与注释，这些以 Flyway 脚本为准：[`V1__init_schema.sql`](../server/src/main/resources/db/migration/V1__init_schema.sql)（表结构）、[`V2__seed_base_data.sql`](../server/src/main/resources/db/migration/V2__seed_base_data.sql)（预置数据）。本文只写脚本里看不出来的东西。
+> 业务规则的权威出处仍是原型仓库的 `sgaa/SPEC.md` 第 2、4 节和 `sgaa/PHASE1_REQUIREMENTS.md` 第 3 节。
+>
+> **状态**：已确认（2026-12-05 至 2026-12-08 与用户逐批评审）。
+
+## 1. 设计约定
+
+| 项目 | 约定 |
+| :--- | :--- |
+| 引擎与字符集 | InnoDB，`utf8mb4` / `utf8mb4_0900_ai_ci`（不区分大小写：用户名、邮箱大小写不同视为同一个）。MySQL 版本不低于 8.0（0900 系列排序规则），测试与正式环境用 8.4 LTS |
+| 区分大小写的列 | 外部系统标识和文件路径用 `utf8mb4_bin`：`member_wechat.openid` / `unionid`，`wechat_event.openid` / `dedupe_key` / `event_key`，`refresh_token.token_hash` / `family_id`，`upload_file.path` / `thumb_path` |
+| 主键 | `BIGINT` 自增 |
+| 时间 | 一律 `DATETIME`，存北京时间；不用 `TIMESTAMP` |
+| 公共字段 | `create_user`、`create_time`、`update_user`、`update_time`，由 MyBatis-Plus 自动填充；`update_time` 另有 `ON UPDATE CURRENT_TIMESTAMP` 兜底 |
+| `create_user` / `update_user` | **只存后台账号 `sys_user.id`**。会员在前台的操作这两列为空，是谁由业务字段 `member_id` 记录 |
+| 例外 | 纯关联表只留 `create_user`、`create_time`；日志类表只留 `create_time`（有操作人的加 `create_user`） |
+| 状态字段 | 英文短字符串（`pending`、`approved`……），取值写在列注释里 |
+| 删除 | 不设通用逻辑删除字段：内容用上下架 / 隐藏，会员只停用不删除 |
+| 外键 | 不建物理外键，关联完整性由应用层保证；所有关联列都建索引 |
+| 图片 | 一律引用 `upload_file.id`，不存完整网址。富文本正文里的图片保存为 `sgaa-file:<存储路径>`，输出前由后端替换为完整地址。从测试服务器迁到 COS 时数据库不用改，只换配置 |
+| 计数 | 点赞、收藏、评论、浏览、报名人数存计数列，与关联表在同一事务更新；后台提供重算 |
+| 不进数据库 | 图形验证码、邮箱验证码、发送频率与登录失败计数、扫码场景值、阅读去重、微信 `access_token` / `jsapi_ticket`、首页统计缓存，全部放 Redis |
+| 个人信息 | 手机号、学号明文存储（2026-12-05 确认）。数据库每日备份**加密后**再上传 COS，备份所在存储桶为私有读写 |
+
+## 2. 表一览（31 张）
+
+| 模块 | 表 |
+| :--- | :--- |
+| 会员与账号 | `member`、`member_wechat`、`member_audit_log` |
+| 后台账号与权限 | `sys_user`、`sys_role`、`sys_menu`、`sys_permission`、`sys_menu_permission`、`sys_role_menu`、`sys_role_permission`、`sys_user_role` |
+| 登录 | `refresh_token` |
+| 分类与文件 | `category`、`upload_file` |
+| 文章与照片 | `article`、`article_like`、`article_favorite`、`photo` |
+| 活动 | `event`、`event_registration`、`event_photo`、`event_article` |
+| 互动与治理 | `guestbook_post`、`comment`、`sensitive_word`、`sys_operation_log` |
+| 通知 | `notification`、`notification_read`、`notification_delivery` |
+| 微信与站点 | `wechat_event`、`site_setting` |
+
+## 3. 表关系
+
+```mermaid
+erDiagram
+    member ||--o| member_wechat : "绑定微信"
+    member ||--o{ member_audit_log : "审核记录"
+    sys_user |o--o| member : "关联会员账号"
+    sys_user ||--o{ sys_user_role : ""
+    sys_role ||--o{ sys_user_role : ""
+    sys_role ||--o{ sys_role_menu : ""
+    sys_menu ||--o{ sys_role_menu : ""
+    sys_role ||--o{ sys_role_permission : ""
+    sys_permission ||--o{ sys_role_permission : ""
+    sys_menu ||--o{ sys_menu_permission : ""
+    sys_permission ||--o{ sys_menu_permission : ""
+
+    category ||--o{ article : ""
+    category ||--o{ photo : ""
+    category ||--o{ event : ""
+    category ||--o{ guestbook_post : "主题标签"
+    upload_file ||--o{ article : "封面"
+    upload_file ||--o{ photo : ""
+    upload_file ||--o{ event : "封面"
+
+    article ||--o{ article_like : ""
+    article ||--o{ article_favorite : ""
+    member ||--o{ article_like : ""
+    member ||--o{ article_favorite : ""
+
+    event ||--o{ event_registration : ""
+    member ||--o{ event_registration : ""
+    event ||--o{ event_photo : "活动回顾"
+    event ||--o{ event_article : "活动回顾"
+
+    member ||--o{ guestbook_post : ""
+    member ||--o{ comment : ""
+    article ||--o{ comment : "target_type=article"
+    guestbook_post ||--o{ comment : "target_type=guestbook_post"
+
+    notification ||--o{ notification_read : ""
+    notification ||--o{ notification_delivery : ""
+```
+
+`refresh_token` 的 `subject_id` 按 `subject_type` 指向 `member` 或 `sys_user`；`comment` 的 `target_id` 按 `target_type` 指向文章或主留言。这两处是多态关联，无法建外键，由应用层保证。
+
+## 4. 各模块的设计要点
+
+### 4.1 会员与账号
+
+* **前台会员 `member` 与后台账号 `sys_user` 分表。** 后台人员不一定是校友，两边的状态流转和安全要求不同，令牌也完全隔离（见 4.3）。同一个人可以两种账号都有。
+* **前台互动资格只看 `member.status`**：`pending`、`rejected`、`disabled` 的互动权限与游客相同，与后台角色无关。
+* **登录方式**：用户名或已验证的邮箱 + 密码；邮箱验证码；电脑端微信扫码；微信内静默授权。
+* **找回密码**：微信扫码或邮箱验证码自助找回；都不可用时由后台重置临时密码（72 小时有效，`temp_password_expires_at`）。
+* **邮箱**：选填。只有验证过的邮箱才唯一（生成列 `email_verified_key` 上的唯一索引）。实体类中这一列须设为只读，应用不得写入。
+* **手机号**：选填，仅作联系方式，不验证，不唯一。手机号与邮箱至少填一个。
+* **前台显示**：「昵称 · 2016 届」；`grad_year` 是毕业年份，不再单独存届别。后台和报名名单显示真名。
+* **隐私同意**：记在 `member.privacy_version` 与 `privacy_agreed_at`，不单独建表。
+* **微信绑定 `member_wechat`**：一个会员一个微信，一个微信一个会员。取消关注只把 `subscribed` 置 0，绑定保留，会员在微信内照样免密登录，只是不再推送模板消息。此处理方式须写进隐私政策（`PHASE1_REQUIREMENTS.md` 待确认 8）。换绑只能由后台操作。
+
+### 4.2 后台权限
+
+* **菜单决定能看到哪些页面，操作权限决定页面里能做什么**：`sys_menu` 与 `sys_permission` 分开，通过 `sys_menu_permission` 多对多挂接（一个操作可出现在多个菜单下，如「首页轮播配置」）。
+* **分工**：菜单和权限点由开发随代码在迁移脚本里登记（每个权限点都对应后端的一处 `@PreAuthorize`）；管理员在后台新建角色、勾选菜单和权限、分配给后台账号，可以修改菜单名称、排序、分组和显示。
+* **勾选规则**：勾选菜单时自动勾选它的 `:view` 权限；勾选任一操作时自动勾选其所属菜单。
+* **防锁死**：`sys_role.builtin = 1` 的角色（预置的 `super_admin`）不可删除、菜单与权限不可修改；不能撤销最后一名超级管理员。新增菜单或权限的迁移脚本要同时授予 `super_admin`。
+* **生效时间**：权限编码写进后台 access JWT。角色权限被修改或账号被撤销角色时，作废相关账号的全部 refresh token，迫使其重新登录。
+
+### 4.3 登录令牌
+
+前台与后台机制相同：短期 access JWT（约 15 分钟，只放前端内存，随 `Authorization` 请求头发送）+ 长期 refresh token（HttpOnly、Secure、SameSite=Strict 的 Cookie，只发往刷新接口）。区别只在参数：
+
+| | 前台 | 后台 |
+| :--- | :--- | :--- |
+| 接口 | `/api/auth/*` | `/api/admin/auth/*` |
+| JWT 签名密钥 | 前台密钥 | 另一把后台密钥 |
+| refresh Cookie | `sgaa_rt` | `sgaa_admin_rt` |
+| `refresh_token.subject_type` | `member` | `admin` |
+
+`refresh_token` 只存 SHA-256 哈希；每次刷新轮换，旧令牌标记 `used_at`。已用过的旧令牌再次出现时，作废同一 `family_id` 的整条令牌链。退出、改密、停用、重置密码、撤销角色时写 `revoked_at` 与 `revoke_reason`。
+
+### 4.4 内容与活动
+
+* **分类 `category`**：文章、照片、活动分类和留言板主题标签共用，按 `scope` 区分，管理员维护。停用的分类不能再选，已有内容保留。
+* **文章**：`published_at` 为空表示从未发布；上一篇 / 下一篇按它排序。热度分按原型公式查询时计算，不存列。阅读去重在 Redis，确认是新的一次阅读才给 `view_count` 加 1。
+* **活动状态**：表里只存管理员设定的 `published` / `closed` / `unpublished`；「报名中、名额已满、报名已截止、已结束」按时间和人数实时计算。
+* **防超员**：报名时用一条条件更新扣名额，返回 0 行即名额不足，不需要加锁：
+
+  ```sql
+  UPDATE event SET registered_count = registered_count + #{n}
+  WHERE id = #{id} AND (capacity = 0 OR registered_count + #{n} <= capacity)
+  ```
+
+* **报名**：一人一场一条（`uk_event_registration`），提交即确认；取消后重新报名复用原行。`capacity = 0` 表示不限名额。
+
+### 4.5 互动与治理
+
+* **评论合表**：文章评论与留言评论都在 `comment`，用 `target_type` + `target_id` 区分。
+* **先发后审**：新内容 `status = approved`（立即公开）、`review_status = pending`（待复核）；管理员复核后改为 `reviewed`，下架改 `hidden`，可选填 `hide_reason` 随通知发给作者。
+* **作者一律是会员**：后台人员在前台发言用 `sys_user.member_id` 关联的会员账号，前台显示「管理员」或「运营」标记；没有关联会员的后台账号不能在前台发言。
+* **敏感词**：保存前转小写、去空格，唯一索引保证不重复。
+* **后台操作日志 `sys_operation_log`**：导出报名名单、下架 / 恢复内容、重置密码、换绑微信、分配角色、修改角色权限等都记一条。会员审核流转记在 `member_audit_log`，不重复记。
+
+### 4.6 通知
+
+* **一个事件、多个渠道**：业务只发布事件，通知模块写 `notification`（站内），并按需在 `notification_delivery` 记录微信模板消息、邮件的外发结果。外发失败不影响站内通知。
+* **受众**：`all` 全站公告（游客也能看，游客已读状态存在浏览器本地）；`member` 发给某个会员；`admin` 按 `required_permission` 发给拥有该权限的后台账号（如新的认证申请发给有 `member:audit` 的人）。
+* **临时密码通知**：72 小时后或会员改密后，正文中的临时密码替换为「已失效」；微信模板消息**不带密码**，只提示到站内信查看。
+* **验证码邮件**：只在 `notification_delivery` 记"发过、发给谁、成功与否"，验证码本身不入库。
+
+### 4.7 微信与站点
+
+* **`wechat_event`**：先落库再返回，保证 5 秒内响应微信；`dedupe_key` 唯一索引去重，普通消息用 `MsgId`，事件用 openid + `CreateTime` + 事件类型。异步处理，保留 90 天。
+* **`site_setting`**：每个键存一块 JSON。分会联系人、组织架构、大事记都在这里，数量少、只在品牌页展示；以后分会要有自己的页面和管理员时再拆表。
+
+## 5. 首个后台账号
+
+迁移脚本**不预置任何后台账号**，仓库里不出现密码或密码哈希。M1 实现启动引导：`sys_user` 为空时，后端按环境变量 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` 创建首个账号，授予 `super_admin`，并设 `must_change_password = 1`，首次登录必须改密。
+
+## 6. 预置数据（V2）
+
+* 内置角色 `super_admin`，拥有全部菜单与权限。
+* 后台菜单 5 个目录、12 个页面；操作权限 36 个，挂接关系见脚本。
+* 默认分类取自原型，管理员可改。
+* 站点设置骨架：键齐全、内容为空，上线前由管理员录入真实内容（上线检查清单「数据与内容」）。
+* 不预置敏感词和任何演示数据。
+
+## 7. 决定记录
+
+| 日期 | 决定 | 来由 |
+| :--- | :--- | :--- |
+| 2026-12-05 | 后台权限做成角色 + 菜单 + 操作权限，全部由管理员配置；菜单与权限点由开发登记 | 用户提出角色需细粒度、可扩展；后台将来会加统计等功能，不同角色看到的界面不同 |
+| 2026-12-05 | 前台 `member` 与后台 `sys_user` 分表，令牌分开签发 | 用户提出；后台人员不一定是校友，令牌隔离 |
+| 2026-12-05 | `sys_user.member_id` 可空；文章保留可编辑的显示作者，另记 `create_user` | 用户确认 |
+| 2026-12-05 | 分类建表；文章评论与留言评论合表；取消关注只标记未关注 | 用户确认 |
+| 2026-12-05 | 手机号、学号明文存储；备份加密、存储桶私有 | 用户确认，不做字段加密 |
+| 2026-12-05 | 每张表带 `create_user`、`create_time`、`update_user`、`update_time` | 用户提出 |
+| 2026-12-08 | `member` 增加 `username`、`nickname`、`avatar`；不建 `privacy_consent` 表，同意记录记在会员表 | 用户提出 |
+| 2026-12-08 | 防锁死用 `sys_role.builtin`，不设"拥有全部权限"标记；菜单与权限多对多 | 用户确认 |
+| 2026-12-08 | 前台显示「昵称 · xx 届」；手机号与邮箱二选一 | 用户确认 |
+| 2026-12-08 | 用微信扫码代替短信做找回密码与电脑端登录；邮箱验证码纳入一期（M3 开发，M6 用正式域名验证送达）；短信留到二期 | 用户确认。需同步修改 `PHASE1_REQUIREMENTS.md` 3.4、3.5 节"不接入邮件"的表述 |
+| 2026-12-08 | 图片引用 `upload_file.id`，富文本图片存 `sgaa-file:` 路径；计数列冗余；`capacity = 0` 不限；报名即确认 | 用户确认 |
+| 2026-12-08 | 临时密码通知 72 小时失效且模板消息不带密码；后台人员以关联会员账号在前台发言；下架原因选填；品牌页内容存 JSON | 用户确认 |
+| 2026-12-08 | 整库 `utf8mb4_0900_ai_ci`；openid、令牌哈希、文件路径等标识列用 `utf8mb4_bin` 区分大小写 | 用户确认。openid 由大小写字母混合组成，文件路径在 Linux 与 COS 上区分大小写 |
