@@ -36,9 +36,6 @@ sgaa:
 
 logging:
   level:
-    root: info
+    org.sgaa: info
   file:
     name: ${SGAA_LOG_FILE:/var/log/sgaa/server.log}
-  logback:
-    rollingpolicy:
-      max-history: 30

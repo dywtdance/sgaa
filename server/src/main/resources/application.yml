@@ -62,3 +62,26 @@ sgaa:
   # 文件存储：local（开发期，服务器本地目录 + Nginx）或 cos（正式环境）
   storage:
     type: local
+  log:
+    # 超过此耗时的请求在访问日志里按 WARN 记为“慢请求”
+    slow-request-ms: 1000
+
+# 日志（AGENTS.md 第 6 节）。每行带请求追踪号 traceId 和当前用户 user（common.log.LogContext）。
+# 只有设置了 logging.file.name（正式环境，或部署时设置 LOGGING_FILE_NAME）才写文件；
+# 文件按天切分，单个超过 50MB 再切，压缩保留 30 天，总量不超过 2GB。
+logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %clr(%5p) [%X{traceId:--}] [%X{user:--}] %clr(%-36.36logger{35}){cyan} : %m%n%wEx"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:--}] [%X{user:--}] [%t] %-36.36logger{35} : %m%n%wEx"
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 30
+      total-size-cap: 2GB
+  level:
+    root: info
+    # 访问日志：每个请求一行
+    sgaa.access: info

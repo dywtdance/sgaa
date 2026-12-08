@@ -18,6 +18,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: number,
     message: string,
+    /** 后端响应头 X-Trace-Id；出错提示里附上它，用户报错时管理员凭它在日志里找到这次请求 */
+    public readonly traceId: string | null = null,
   ) {
     super(message)
   }
@@ -73,7 +75,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
   const body = (await res.json().catch(() => null)) as ApiResponse<T> | null
   if (!res.ok || !body || body.code !== 0) {
-    throw new ApiError(res.status, body?.code ?? res.status, body?.message ?? `请求失败（${res.status}）`)
+    throw new ApiError(
+      res.status,
+      body?.code ?? res.status,
+      body?.message ?? `请求失败（${res.status}）`,
+      res.headers.get('X-Trace-Id'),
+    )
   }
   return body.data
 }

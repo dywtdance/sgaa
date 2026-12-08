@@ -37,4 +37,5 @@ sgaa:
 
 logging:
   level:
+    # 开发期看业务调试日志；Mapper 接口也在 org.sgaa 下，执行的 SQL 与参数会以 DEBUG 打出
     org.sgaa: debug

@@ -20,6 +20,10 @@
     <properties>
         <java.version>21</java.version>
         <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+        <!-- 1.22.2 及以下有 CVE-2026-71497，在 1.23.1 修复 -->
+        <jsoup.version>1.24.1</jsoup.version>
+        <zxing.version>3.5.4</zxing.version>
+        <!-- lombok.version 由 spring-boot-dependencies 管理 -->
     </properties>
 
     <dependencyManagement>
@@ -72,10 +76,42 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
+        <!-- 认证与授权：Spring Security；JWT 签发与校验用其中的 Nimbus 实现（HS256，前后台各用一把密钥）。
+             认证过滤器自己写（auth.security），不用资源服务器那套自动配置 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+
         <!-- 缓存与会话：Redis -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- 富文本白名单清洗（sanitize） -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
+        </dependency>
+
+        <!-- 二维码（只用 core，自己输出 SVG，不引入 javase 及其依赖） -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>${zxing.version}</version>
+        </dependency>
+
+        <!-- Lombok：只在编译期生效，不进入最终 jar -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- 测试 -->
@@ -84,13 +120,40 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <!-- 显式声明注解处理器：新版 JDK 不再默认扫描类路径上的处理器 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
             </plugin>
         </plugins>
     </build>

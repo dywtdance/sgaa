@@ -76,6 +76,9 @@
 | `docs/database.md`、`db/migration/V1`、`V2`、`AGENTS.md` 0.1 与 0.2 节、`README.md` 文档索引 | 新建 | 一期数据库设计（31 张表）与预置数据 | 已完成 |
 | `deploy/`、`application-dev.yml`、`application-prod.yml`、`README.md` 本地开发 | 新建 / 修改 | 测试服务器 Docker Compose 运行 MySQL 8.4 与 Redis 8；本机经 SSH 隧道连接 | 已完成 |
 | `deploy/README.md`、`deploy/native/`、`deploy/mysql/init/` | 新建 / 修改 | 增加直接安装 MySQL 与 Redis 的运维备用方式，与 Docker 方式等价 | 已完成 |
+| `server/` 公共层、`rule`、`entity`、`mapper`；`AGENTS.md` 第 2 节 | 新建 | 后端公共层、原型业务规则移植与单元测试、31 张表的实体与 Mapper | 已完成 |
+| `server/` Lombok、日志；`AGENTS.md` 第 2 节、第 6 节 | 新建 / 修改 | 接入 Lombok；请求追踪号、访问日志、脱敏、日志分级与滚动 | 已完成 |
+| `server/` common.html、common.file、common.qr、site.controller；`AGENTS.md` 第 3 节 | 新建 | 富文本清洗、图片地址占位符、文件存储接口与本地实现、分享二维码 | 已完成 |
 
 ### 0.5 写文档的约定
 
@@ -100,7 +103,11 @@
 ## 2. 模块职责边界
 
 * **`server/`（包名 `org.sgaa`）**：
-  * 按业务分包：`auth`、`wechat`、`member`、`article`、`photo`、`event`、`interaction`、`moderation`、`notify`、`site`，公共代码放 `common`。每个模块内部再分 `controller`、`service`、`mapper`、`entity`、`dto`。
+  * 按业务分包：`auth`、`wechat`、`member`、`article`、`photo`、`event`、`interaction`、`moderation`、`notify`、`site`、`system`（后台账号、角色、菜单、权限、操作日志），公共代码放 `common`，框架配置放 `config`。每个模块内部再分 `controller`、`service`、`mapper`、`entity`、`dto`、`rule`。
+  * `rule` 包只放纯业务规则：不依赖 Spring、数据库和当前时间（时间由参数传入），每条规则都要有单元测试，随机用例固定随机种子。
+  * `entity` 与 `mapper` 由 `server/tools/gen_entities.py` 从 `V1__init_schema.sql` 生成，字段与表一一对应。之后改表结构时，新增 Flyway 脚本并手工同步实体，不要重新生成覆盖。
+  * **Lombok 使用约定**（配置见 `server/lombok.config`）：实体用 `@Getter` `@Setter`，**不用 `@Data`**（它生成的 `toString` 会把密码哈希、令牌哈希打进日志，`equals`/`hashCode` 基于可变字段也容易出错）；Service 等 Spring Bean 用 `@RequiredArgsConstructor` 做构造器注入，字段声明为 `private final`；需要日志的类用 `@Slf4j`。DTO 优先用 Java `record`。
+  * 接口统一返回 `common.ApiResponse`，出错抛 `common.BizException`（错误码见 `common.ErrorCode`），由 `common.GlobalExceptionHandler` 转成 HTTP 状态码；不要在 Controller 里自己 try-catch 拼错误返回。
   * **权限判定集中在后端一处**，取代原型的 `getEffectiveRole()`、`canInteract()`、`isAdmin()`。不得在单个接口里写死角色判断绕过会员审核状态。
   * 业务规则（手机号校验、毕业年份范围、热度分公式、CSV 转义、敏感词匹配等）以 `sgaa/SPEC.md` 第 4 节和 `sgaa/PHASE1_REQUIREMENTS.md` 第 3 节为准，`sgaa/app.js` 只作参考；先写成测试用例，再写实现。
   * 表结构变更只能新增 Flyway 脚本，已执行过的脚本不得修改。
@@ -117,6 +124,7 @@
 1. **XSS 防护**：
    * 任何纯文本字段（姓名、届别、留言内容、评论内容、文章标题、摘要）输出时必须转义；前端不得用 `v-html` 渲染纯文本字段。
    * 富文本正文（文章 `contentHtml`）在保存前和输出前都必须经过白名单清洗（后端用 jsoup `Safelist`，规则对应原型的 `sanitizeRichHtml()`）；前端只能对清洗后的富文本使用 `v-html`。
+   * 富文本统一走 `common.html.RichTextSanitizer` 与 `common.file.FileUrlCodec`：保存时先清洗、再把本站图片地址换成 `sgaa-file:` 占位符；输出时先换回完整地址、再清洗。图片只能引用上传后的地址，不接受 `data:` 内嵌图片（与原型不同）。
 2. **权限与运营边界不可绕过**：
    * 照片墙保持**纯展示**，不开放评论区。
    * 新注册用户默认状态为 `pending`，未批准前有效角色必须为 `pending`，禁止发表评论或留言。
@@ -157,3 +165,18 @@
 * **两套环境，只换配置不换代码**：开发期在个人测试服务器（公网 IP）上用微信测试号联调，之后迁移到单位的正式服务器并用正式服务号。任何与环境相关的内容（IP、域名、AppID、密钥、存储方式）都放在 `server/src/main/resources/application-dev.yml` / `application-prod.yml`，值一律从环境变量读取；代码和文档的示例中不得出现真实的密钥。微信相关功能用测试号开发和测试，不要因为正式服务号还没下来而搁置。背景与共识见 `sgaa/PHASE1_REQUIREMENTS.md` 4.4 节开头。
 * **仓库是公开的**：远程仓库对所有人可见。`.env`、证书、私钥、`application-local.yml` 已在 `.gitignore` 中排除；提交前检查 diff，不要把密钥、服务器 IP、真实个人信息提交进来。
 * **测试数据**：开发、联调、截图、文档里一律使用虚构数据。不要把校友会预览时录入的真实个人信息复制到正式环境以外的任何地方，也不要写进文档、测试用例或提交记录。
+
+## 6. 日志规范
+
+日志用来排查问题和追溯操作，会长期保留、可能被多人查看。实现见 `server/src/main/java/org/sgaa/common/log/`，格式与滚动见 `application.yml` 的 `logging` 节。
+
+* **追踪号**：每个请求有一个追踪号（`traceId`），由 `RequestLogFilter` 分配，优先沿用 Nginx 的 `$request_id`，并通过响应头 `X-Trace-Id` 返回前端。前端出错提示里附上它（`ApiError.traceId`），用户报错时凭它在 Nginx 和后端日志里找到同一次请求。认证过滤器识别出身份后调用 `LogContext.putUser(...)`，每行日志都会带上 `member:12` 或 `admin:3`。
+* **访问日志**：每个请求结束时在 `sgaa.access` 日志器记一行：方法、路径、状态码、耗时、IP。不记查询参数、请求体和响应体。超过 `sgaa.log.slow-request-ms` 的请求按 WARN 记为慢请求。
+* **级别**：
+  * ERROR：需要人处理的问题，如未处理的异常、外部服务（微信、COS、邮件）调用失败且重试也失败。带完整堆栈。
+  * WARN：异常但系统还能继续，如慢请求、微信推送失败后的重试、令牌被重复使用（疑似被盗）。
+  * INFO：值得追溯的业务事件，如登录成功与失败、审核通过与驳回、停用与恢复、重置密码、下架内容、导出名单、角色变更；以及 401、403、429。写清是谁对什么做了什么，例如 `审核通过 memberId=12`。
+  * DEBUG：开发排查用，如参数校验失败、SQL。正式环境 `org.sgaa` 为 INFO，不输出 DEBUG。
+* **不得写进日志的内容**：密码（含临时密码）、验证码、access token、refresh token 及其哈希、JWT 签名密钥、微信 AppSecret 与 `access_token`、Cookie 原文、身份证号。手机号、邮箱、openid 只记脱敏值，用 `LogMasks.phone(...)`、`LogMasks.email(...)`、`LogMasks.id(...)`；令牌类只记长度，用 `LogMasks.secret(...)`。不要直接打印实体对象或请求 DTO。
+* **用占位符，不拼字符串**：写 `log.info("审核通过 memberId={}", id)`，不写 `log.info("审核通过 " + id)`；异常对象作为最后一个参数传入，不要只记 `e.getMessage()`。
+* **业务追溯以表为准**：会员审核记在 `member_audit_log`，后台操作记在 `sys_operation_log`。日志会被切分删除（保留 30 天），不能代替这两张表。

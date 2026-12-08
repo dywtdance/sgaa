@@ -87,6 +87,7 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |
 | `WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_TOKEN`、`WECHAT_AES_KEY` | 微信测试号 / 正式服务号参数 |
+| `SGAA_LOG_FILE` | 仅正式环境：日志文件路径，默认 `/var/log/sgaa/server.log`；按天切分、保留 30 天。其他环境只输出到控制台，需要文件时设置 `LOGGING_FILE_NAME` |
 | `COS_REGION`、`COS_BUCKET`、`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_PUBLIC_URL_PREFIX` | 正式环境对象存储 |
 
 ## 构建与部署
