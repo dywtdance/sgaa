@@ -27,11 +27,14 @@ import jakarta.servlet.http.HttpServletResponse;
  *       状态码、耗时、客户端 IP。不记请求体和响应体。</li>
  *   <li>超过 {@code sgaa.log.slow-request-ms}（默认 1000 毫秒）的请求按 WARN 记录；健康检查按 DEBUG 记录，避免刷屏。</li>
  * </ul>
- * 排在所有过滤器最前面，后面的认证、异常处理产生的日志都能带上追踪号。
+ * 排在 Spring 的 ForwardedHeaderFilter（{@code HIGHEST_PRECEDENCE}，按 X-Forwarded-For 还原客户端 IP）之后、
+ * 其他过滤器（含 Spring Security）之前：访问日志里的 IP 是真实客户端 IP，后面的认证、异常处理产生的日志都能带上追踪号。
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(RequestLogFilter.ORDER)
 public class RequestLogFilter extends OncePerRequestFilter {
+
+    public static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
     public static final String TRACE_ID_HEADER = "X-Trace-Id";

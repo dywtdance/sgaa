@@ -30,7 +30,15 @@ Nginx 按路径路由，配置见 [`deploy/nginx/sgaa.conf`](deploy/nginx/sgaa.c
 
 ### 登录态
 
-双令牌（一期计划“选型 · 登录态”，已确认）：access JWT 约 15 分钟，前端只放内存、随 `Authorization` 请求头发送；refresh token 放在 `HttpOnly + Secure + SameSite=Strict` 的 Cookie 里，Cookie 路径限定为 `/api/auth/refresh`。前端的处理在 `web/src/api/http.ts` 与 `admin/src/api/http.ts`：收到 401 自动刷新一次再重试。前台、后台和网站同源，所以 Cookie 不需要跨域设置。
+双令牌（一期计划“选型 · 登录态”，已确认）：
+
+* **access JWT**：15 分钟，前端只放内存、随 `Authorization` 请求头发送；令牌里只有账号 id，权限每次请求现查，后台改角色、停用账号立即生效。
+* **refresh token**：放在 `HttpOnly + SameSite=Strict` 的 Cookie 里（正式环境加 `Secure`），每次刷新都换新令牌；库里只存哈希。旧令牌超过 30 秒后再被使用，判定为被盗，该账号所有设备都要重新登录（30 秒内的重复使用是同一浏览器多个标签页同时刷新，不算）。
+* **前台与后台完全分开**：不同的签名密钥、不同的 Cookie（`sgaa_rt` 路径 `/api/auth`，`sgaa_admin_rt` 路径 `/api/admin/auth`），令牌不能混用。
+
+前端的处理在 `web/src/api/http.ts` 与 `admin/src/api/http.ts`：收到 401 自动刷新一次再重试。前台、后台和网站同源，Cookie 不需要跨域设置。登录要图形验证码，同一登录名 15 分钟内失败 5 次锁定 15 分钟。
+
+**首个后台账号**：库里不预置任何后台账号。第一次启动时设置 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD`，后端会创建超级管理员，首次登录必须改密；之后这两个变量可以删掉。
 
 ## 本地开发
 
@@ -50,6 +58,14 @@ $env:DB_PASSWORD="<sgaa_dev 密码>"; $env:REDIS_PASSWORD="<Redis 密码>"; mvn 
 ```
 
 启动后访问 <http://localhost:8080/api/health>。
+
+`sgaa_dev` 库里还没有后台账号时，第一次启动加上首个超级管理员（登录名、密码自己定，密码 8 位以上含字母和数字；首次登录后会要求改密）：
+
+```powershell
+$env:SGAA_INIT_ADMIN_USERNAME="<登录名>"; $env:SGAA_INIT_ADMIN_PASSWORD="<初始密码>"
+```
+
+账号建好后这两个变量就不再起作用，可以关掉窗口重新开一个。
 
 ### 2. 会员网站
 
@@ -82,7 +98,9 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | :--- | :--- |
 | `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；dev 默认连 `sgaa_dev` |
 | `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE` | Redis 连接；dev 默认 1 号库，测试站点和正式环境用 0 号库 |
-| `SGAA_JWT_SECRET` | access JWT 签名密钥，至少 32 字节随机串；测试与正式环境必须不同 |
+| `SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET` | 前台、后台的 access JWT 签名密钥，各至少 32 字节随机串（`openssl rand -base64 48`），两者不能相同，测试与正式环境也不同。本机开发可以不设，启动时临时生成并告警；正式环境不设无法启动 |
+| `SGAA_WECHAT_SIMULATE` | 仅本机开发：设为 `true` 时可在认证申请页用“关联微信”按钮模拟扫码，在微信测试号接通前走通申请流程。测试服务器对外开放时不要打开 |
+| `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` | 首个超级管理员，只在还没有任何后台账号时生效。登录名 4–32 位、字母开头；密码 8–64 位、含字母和数字 |
 | `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |

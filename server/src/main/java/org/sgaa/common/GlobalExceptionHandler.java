@@ -2,8 +2,11 @@ package org.sgaa.common;
 
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -80,6 +83,13 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.BAD_REQUEST, null);
     }
 
+    /** 唯一约束冲突：并发下两个请求同时通过了“是否已存在”的检查。 */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDuplicate(DuplicateKeyException e, HttpServletRequest request) {
+        log.info("唯一约束冲突 {} {}", request.getMethod(), request.getRequestURI());
+        return build(ErrorCode.CONFLICT, "数据已存在，请刷新后重试");
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(MaxUploadSizeExceededException e, HttpServletRequest request) {
         log.info("上传文件过大 {} {}", request.getMethod(), request.getRequestURI());
@@ -94,6 +104,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethod(HttpRequestMethodNotSupportedException e) {
         return build(ErrorCode.METHOD_NOT_ALLOWED, null);
+    }
+
+    /**
+     * 方法上的 {@code @PreAuthorize} 校验不通过。这类异常在进入控制器之后才抛出，不经过 Spring Security 的
+     * AccessDeniedHandler，必须在这里转成 403，否则会落到下面的兜底处理变成 500。
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
+        log.info("权限不足 {} {}", request.getMethod(), request.getRequestURI());
+        return build(ErrorCode.FORBIDDEN, null);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException e, HttpServletRequest request) {
+        log.info("未登录 {} {}", request.getMethod(), request.getRequestURI());
+        return build(ErrorCode.UNAUTHORIZED, null);
     }
 
     @ExceptionHandler(Exception.class)

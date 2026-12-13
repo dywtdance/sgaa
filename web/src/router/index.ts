@@ -1,4 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    /** 一级页面：显示底部标签栏 */
+    tabbar?: boolean
+    /** 需要登录 */
+    auth?: boolean
+  }
+}
 
 const placeholder = () => import('@/views/PlaceholderView.vue')
 
@@ -12,15 +23,28 @@ const router = createRouter({
     { path: '/photos', name: 'photos', component: placeholder, meta: { title: '照片', tabbar: true } },
     { path: '/articles', name: 'articles', component: placeholder, meta: { title: '文章', tabbar: true } },
     { path: '/events', name: 'events', component: placeholder, meta: { title: '活动', tabbar: true } },
-    { path: '/me', name: 'me', component: placeholder, meta: { title: '我的', tabbar: true } },
+    { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { title: '我的', tabbar: true } },
+    { path: '/me/password', name: 'change-password', component: () => import('@/views/ChangePasswordView.vue'), meta: { title: '修改密码', auth: true } },
+    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登录' } },
+    { path: '/apply', name: 'apply', component: () => import('@/views/ApplyView.vue'), meta: { title: '校友认证' } },
+    { path: '/privacy', name: 'privacy', component: placeholder, meta: { title: '隐私政策' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: placeholder, meta: { title: '页面不存在' } },
   ],
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
 })
 
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.init()
+  if (to.name === 'login' && auth.loggedIn) return { name: 'me' }
+  if (to.meta.auth && !auth.loggedIn) return { name: 'login', query: { redirect: to.fullPath } }
+  // 临时密码：后端在改密前只放行少数接口，前端也只放行改密页
+  if (auth.me?.mustChangePassword && to.name !== 'change-password') return { name: 'change-password' }
+  return true
+})
+
 router.afterEach((to) => {
-  const title = to.meta.title as string | undefined
-  document.title = title ? `${title} · SGAA 校友会` : 'SGAA 校友会'
+  document.title = to.meta.title ? `${to.meta.title} · SGAA 校友会` : 'SGAA 校友会'
 })
 
 export default router

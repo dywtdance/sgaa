@@ -16,11 +16,14 @@ spring:
 
 sgaa:
   auth:
-    # 测试环境专用密钥（至少 32 字节随机串），只从环境变量读取
-    jwt-secret: ${SGAA_JWT_SECRET:}
     # 测试服务器只有 http（公网 IP），Secure Cookie 在 http 下不会被浏览器保存，所以测试环境关闭
-    refresh-cookie:
-      secure: ${SGAA_COOKIE_SECURE:false}
+    cookie-secure: ${SGAA_COOKIE_SECURE:false}
+    # 测试环境专用密钥（至少 32 字节随机串，前后台不同），只从环境变量读取。
+    # 本机开发可以不配：启动时临时生成随机密钥并告警，重启后前端会自动换新令牌
+    member:
+      jwt-secret: ${SGAA_JWT_SECRET:}
+    admin:
+      jwt-secret: ${SGAA_ADMIN_JWT_SECRET:}
   # 站点对外地址，用于拼接分享链接、微信回调等；测试环境为 http://<公网IP>
   public-base-url: ${SGAA_PUBLIC_BASE_URL:http://localhost:5173}
   storage:
@@ -34,6 +37,9 @@ sgaa:
     app-secret: ${WECHAT_APP_SECRET:}
     token: ${WECHAT_TOKEN:}
     aes-key: ${WECHAT_AES_KEY:}
+    # 微信测试号接通前，用接口模拟“扫码关联微信”走通认证申请（wechat.controller.DevWechatController）。
+    # 只在本机开发时打开；测试服务器对外开放时不要打开
+    dev-simulate: ${SGAA_WECHAT_SIMULATE:false}
 
 logging:
   level:

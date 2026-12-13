@@ -56,3 +56,103 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- 登录、认证申请、改密等表单页 ---- */
+.auth-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-4) 0 var(--space-8);
+}
+
+.auth-page .van-cell-group__title {
+  padding-top: var(--space-4);
+}
+
+.auth-page .van-field {
+  min-height: 44px;
+}
+
+.auth-page__actions {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4) 0;
+}
+
+.auth-page__error {
+  margin: var(--space-3) var(--space-4) 0;
+  font-size: var(--fs-sm);
+  color: var(--accent);
+}
+
+.auth-page__notice {
+  margin: 0 var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.auth-page__notice--warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.auth-page__hint {
+  margin: var(--space-4) var(--space-4) 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.auth-page__hint--muted {
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.auth-page__agree {
+  padding: var(--space-4) var(--space-4) 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.auth-page a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.auth-step {
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.auth-step__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-base);
+  color: var(--text-strong);
+}
+
+.auth-step__title--form {
+  margin: var(--space-5) var(--space-4) 0;
+}
+
+.auth-step__text {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.auth-step__done {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ok-text);
+}
+
+/* 微信未关联时，资料表单置灰但仍可浏览 */
+.auth-form--locked {
+  opacity: 0.6;
+}

@@ -53,6 +53,47 @@ public final class MemberProfileRules {
         return STUDENT_NO.matcher(TextRules.trim(studentNo)).matches();
     }
 
+    public static final int MAJOR_MAX = 64;
+    public static final int RECOMMENDER_MAX = 20;
+    public static final int APPLY_NOTE_MAX = 500;
+
+    /**
+     * 认证申请资料（首次提交与重新提交共用），按表单顺序检查，返回第一处不通过的提示；全部通过返回 null。
+     */
+    public static String checkApplication(String realName, Integer gradYear, String major, String studentNo,
+            String phone, String email, String recommender, String applyNote, int currentYear) {
+        if (!isValidRealName(realName)) {
+            return "姓名为 " + REAL_NAME_MIN + "–" + REAL_NAME_MAX + " 个字";
+        }
+        if (!isValidGradYear(gradYear, currentYear)) {
+            return "毕业年份应在 " + MIN_GRAD_YEAR + "–" + (currentYear + GRAD_YEAR_AHEAD) + " 之间";
+        }
+        int majorLength = TextRules.length(TextRules.trim(major));
+        if (majorLength == 0) {
+            return "请填写院系专业";
+        }
+        if (majorLength > MAJOR_MAX) {
+            return "院系专业最多 " + MAJOR_MAX + " 个字";
+        }
+        if (!TextRules.isBlank(studentNo) && !isValidStudentNo(studentNo)) {
+            return "学号为 1–20 位字母或数字";
+        }
+        String contact = checkContact(phone, email);
+        if (contact != null) {
+            return contact;
+        }
+        if (TextRules.length(TextRules.trim(email)) > 128) {
+            return "邮箱最多 128 个字符";
+        }
+        if (TextRules.length(TextRules.trim(recommender)) > RECOMMENDER_MAX) {
+            return "推荐人最多 " + RECOMMENDER_MAX + " 个字";
+        }
+        if (TextRules.length(TextRules.trim(applyNote)) > APPLY_NOTE_MAX) {
+            return "备注最多 " + APPLY_NOTE_MAX + " 个字";
+        }
+        return null;
+    }
+
     /**
      * 联系方式：手机号与邮箱至少填一个；填了的必须格式正确。
      *

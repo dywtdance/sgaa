@@ -79,6 +79,9 @@
 | `server/` 公共层、`rule`、`entity`、`mapper`；`AGENTS.md` 第 2 节 | 新建 | 后端公共层、原型业务规则移植与单元测试、31 张表的实体与 Mapper | 已完成 |
 | `server/` Lombok、日志；`AGENTS.md` 第 2 节、第 6 节 | 新建 / 修改 | 接入 Lombok；请求追踪号、访问日志、脱敏、日志分级与滚动 | 已完成 |
 | `server/` common.html、common.file、common.qr、site.controller；`AGENTS.md` 第 3 节 | 新建 | 富文本清洗、图片地址占位符、文件存储接口与本地实现、分享二维码 | 已完成 |
+| `server/` auth、config.SecurityConfig、system（登录相关）；`AGENTS.md` 第 3 节第 3 条；`README.md` 登录态与环境变量；`docs/database.md` 第 5 节 | 新建 / 修改 | M1 后台登录与令牌：两条过滤链、JWT、refresh token 轮换、图形验证码、登录限流、首个超级管理员 | 已完成 |
+| `admin/src` 登录、改密、框架、系统管理四页；`server/` system（账号、角色、菜单、操作日志）；`docs/database.md` 4.2、4.3、第 7 节 | 新建 / 修改 | M1 后台前端框架与账号、角色、菜单管理；权限改为每次请求现查 | 已完成（前端待 `npm run type-check`） |
+| `server/` member、notify、wechat（凭据）、site.service；`web/src` 登录、认证申请、我的、改密；`admin/src` 会员审核页 | 新建 / 修改 | M1 会员认证申请、审核、停用恢复与前台登录；站内通知写入 | 已完成（前端待 `npm run type-check`；微信扫码在 M1-5 接入） |
 
 ### 0.5 写文档的约定
 
@@ -136,6 +139,9 @@
 3. **登录态（双令牌）**：
    * access JWT 只放在前端内存里，随 `Authorization` 请求头发送，**不得写入 `localStorage`、`sessionStorage` 或普通 Cookie**；refresh token 只放在 HttpOnly Cookie 里，前端代码不读取、不转存。
    * 服务端只保存 refresh token 的哈希，每次刷新轮换；旧 refresh token 被重复使用时作废该用户全部令牌。管理员重置密码、会员改密、封禁后作废该会员全部 refresh token。
+   * 轮换后 30 秒内旧 refresh token 再次出现，视为同一浏览器多个标签页同时刷新：只发新的 access token，不换 Cookie，也不算重复使用（`auth.rule.RefreshTokenRules`）。
+   * 前台与后台的令牌互不通用：签名密钥（`SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET`）、JWT 的 `aud`、Cookie 名称与路径都分开；后台改密、停用账号同样作废该账号全部 refresh token。
+   * 每个后台接口（`/api/admin/**`，登录相关的 `/api/admin/auth/**` 除外）都必须在方法上写 `@PreAuthorize("hasAuthority('<权限编码>')")`，`AdminEndpointSecurityTest` 会检查；只登录不校验权限的后台接口不允许出现。前台游客可访问的接口在 `config.SecurityConfig.MEMBER_PUBLIC` 里登记，其余默认要登录。
    * JWT 签名密钥只在环境变量里，测试与正式环境不同。
    * 原有的 XSS 转义与富文本白名单照常执行，作为第二层防护。
 4. **多端响应式适配**：

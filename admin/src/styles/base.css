@@ -1,7 +1,11 @@
-/* 全局基础样式。Element Plus 主题色映射到设计变量。 */
+/* 全局基础样式。Element Plus 主题色映射到设计变量（悬停、禁用等浅色档由强调色与白色混合得到）。 */
 :root {
   --el-color-primary: var(--accent);
   --el-color-primary-dark-2: var(--accent-hover);
+  --el-color-primary-light-3: color-mix(in srgb, var(--accent) 70%, #fff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--accent) 50%, #fff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--accent) 30%, #fff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--accent) 20%, #fff);
   --el-color-primary-light-9: var(--accent-soft);
   --el-text-color-primary: var(--text-primary);
   --el-text-color-regular: var(--text);
@@ -25,5 +29,71 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- 后台页面的通用版式 ---- */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  color: var(--text-strong);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.filter-bar > * {
+  width: auto;
+}
+
+/* 白底纸张承载表格，内部只用细线分隔（DESIGN.md 2.3） */
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.row-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+@media (max-width: 680px) {
+  .filter-bar > * {
+    flex: 1 1 100%;
+  }
+
+  .pager {
+    justify-content: center;
   }
 }

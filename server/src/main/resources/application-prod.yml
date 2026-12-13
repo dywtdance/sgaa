@@ -14,10 +14,12 @@ spring:
 
 sgaa:
   auth:
-    # 正式环境密钥，与测试环境不同
-    jwt-secret: ${SGAA_JWT_SECRET}
-    refresh-cookie:
-      secure: true
+    cookie-secure: true
+    # 正式环境密钥：与测试环境不同，前后台也不同
+    member:
+      jwt-secret: ${SGAA_JWT_SECRET}
+    admin:
+      jwt-secret: ${SGAA_ADMIN_JWT_SECRET}
   public-base-url: ${SGAA_PUBLIC_BASE_URL}
   storage:
     type: cos

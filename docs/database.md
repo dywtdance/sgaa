@@ -105,20 +105,22 @@ erDiagram
 * **分工**：菜单和权限点由开发随代码在迁移脚本里登记（每个权限点都对应后端的一处 `@PreAuthorize`）；管理员在后台新建角色、勾选菜单和权限、分配给后台账号，可以修改菜单名称、排序、分组和显示。
 * **勾选规则**：勾选菜单时自动勾选它的 `:view` 权限；勾选任一操作时自动勾选其所属菜单。
 * **防锁死**：`sys_role.builtin = 1` 的角色（预置的 `super_admin`）不可删除、菜单与权限不可修改；不能撤销最后一名超级管理员。新增菜单或权限的迁移脚本要同时授予 `super_admin`。
-* **生效时间**：权限编码写进后台 access JWT。角色权限被修改或账号被撤销角色时，作废相关账号的全部 refresh token，迫使其重新登录。
+* **生效时间**：access JWT 里只有账号 id，不放权限。每个请求按账号现查启用角色的权限与菜单（`system.service.AdminPrincipalService`），角色、菜单、权限的修改和账号停用都立即生效，不需要让人重新登录；前端刷新页面后侧边栏随之更新。
+* **防越权**：超级管理员只能由超级管理员授予、撤销、停用和重置密码；非超级管理员分配或编辑角色时，不能授出自己没有的权限；不能停用自己、不能改自己的角色。管理账号、角色、菜单的三个页面及其目录不能停用或隐藏（`system.rule.SysRules`）。
 
 ### 4.3 登录令牌
 
-前台与后台机制相同：短期 access JWT（约 15 分钟，只放前端内存，随 `Authorization` 请求头发送）+ 长期 refresh token（HttpOnly、Secure、SameSite=Strict 的 Cookie，只发往刷新接口）。区别只在参数：
+前台与后台机制相同：短期 access JWT（15 分钟，只放前端内存，随 `Authorization` 请求头发送）+ 长期 refresh token（HttpOnly、SameSite=Strict 的 Cookie，正式环境加 Secure，只发往本领域的认证接口）。区别只在参数：
 
 | | 前台 | 后台 |
 | :--- | :--- | :--- |
 | 接口 | `/api/auth/*` | `/api/admin/auth/*` |
 | JWT 签名密钥 | 前台密钥 | 另一把后台密钥 |
-| refresh Cookie | `sgaa_rt` | `sgaa_admin_rt` |
+| refresh Cookie | `sgaa_rt`，路径 `/api/auth` | `sgaa_admin_rt`，路径 `/api/admin/auth` |
+| refresh token 有效期 | 30 天 | 7 天 |
 | `refresh_token.subject_type` | `member` | `admin` |
 
-`refresh_token` 只存 SHA-256 哈希；每次刷新轮换，旧令牌标记 `used_at`。已用过的旧令牌再次出现时，作废同一 `family_id` 的整条令牌链。退出、改密、停用、重置密码、撤销角色时写 `revoked_at` 与 `revoke_reason`。
+`refresh_token` 只存 SHA-256 哈希；每次刷新轮换，旧令牌标记 `used_at`，新令牌沿用同一 `family_id`（同一次登录）。已用过的旧令牌在 30 秒后再次出现，判定为被盗用，作废该账号的全部令牌（AGENTS.md 3.3）；30 秒内再次出现是同一浏览器多个标签页同时刷新，只发新的 access token。退出时作废本次登录的令牌链；改密、停用、重置密码时作废该账号的全部令牌，写 `revoked_at` 与 `revoke_reason`。过期或作废超过 7 天的记录每天凌晨清理。
 
 ### 4.4 内容与活动
 
@@ -156,7 +158,7 @@ erDiagram
 
 ## 5. 首个后台账号
 
-迁移脚本**不预置任何后台账号**，仓库里不出现密码或密码哈希。M1 实现启动引导：`sys_user` 为空时，后端按环境变量 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` 创建首个账号，授予 `super_admin`，并设 `must_change_password = 1`，首次登录必须改密。
+迁移脚本**不预置任何后台账号**，仓库里不出现密码或密码哈希。启动引导（`system.service.AdminBootstrap`）：`sys_user` 为空时，后端按环境变量 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` 创建首个账号，授予 `super_admin`，并设 `must_change_password = 1`，首次登录必须改密；改密前后台只允许访问“当前用户”“修改密码”“退出”三个接口。已有后台账号时这两个变量被忽略。
 
 ## 6. 预置数据（V2）
 
@@ -183,3 +185,5 @@ erDiagram
 | 2026-12-08 | 图片引用 `upload_file.id`，富文本图片存 `sgaa-file:` 路径；计数列冗余；`capacity = 0` 不限；报名即确认 | 用户确认 |
 | 2026-12-08 | 临时密码通知 72 小时失效且模板消息不带密码；后台人员以关联会员账号在前台发言；下架原因选填；品牌页内容存 JSON | 用户确认 |
 | 2026-12-08 | 整库 `utf8mb4_0900_ai_ci`；openid、令牌哈希、文件路径等标识列用 `utf8mb4_bin` 区分大小写 | 用户确认。openid 由大小写字母混合组成，文件路径在 Linux 与 COS 上区分大小写 |
+| 2026-12-08 | 后台权限不写进 access JWT，每次请求现查；角色变更立即生效，不再为此作废 refresh token | M1 实现时调整：后台访问量小，现查代价低，免去改角色后强制重新登录 |
+| 2026-12-08 | refresh token 重复使用设 30 秒宽限期，超过即作废该账号全部令牌 | M1 实现时补充：同一浏览器多标签页同时刷新会让旧令牌在几秒内重复出现，不应判为盗用 |

@@ -32,6 +32,14 @@ public final class LogMasks {
         return email.charAt(0) + "***" + email.substring(at);
     }
 
+    /** 登录账号：像邮箱的按邮箱打码，登录名原样（登录名不是个人信息）。 */
+    public static String account(String account) {
+        if (account == null) {
+            return "";
+        }
+        return account.contains("@") ? email(account) : account;
+    }
+
     /** openid、unionid 等标识：只留前 4 位和后 4 位。 */
     public static String id(String value) {
         if (value == null || value.isEmpty()) {

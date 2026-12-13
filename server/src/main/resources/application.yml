@@ -50,15 +50,25 @@ management:
       show-details: never
 
 sgaa:
-  # 登录态：双令牌（一期计划“选型 · 登录态”）。access JWT 放请求头；refresh token 放 HttpOnly Cookie，
-  # 只发往刷新接口，服务端只存其哈希、每次刷新轮换。签名密钥在各环境配置里，测试与正式不同。
+  # 登录态：双令牌（一期计划“选型 · 登录态”，auth.AuthProperties）。access JWT 放请求头；refresh token 放 HttpOnly Cookie，
+  # 只发往本领域的认证接口，服务端只存其哈希、每次刷新轮换。前台与后台的密钥、Cookie 都分开；密钥在各环境配置里，测试与正式不同。
   auth:
     access-token-ttl: 15m
-    refresh-token-ttl: 30d
-    refresh-cookie:
-      name: sgaa_rt
-      path: /api/auth/refresh
-      same-site: Strict
+    # 旧 refresh token 被轮换后这段时间内再次出现，按多个标签页同时刷新处理；超过则判定盗用，作废该账号的全部令牌
+    refresh-reuse-grace: 30s
+    cookie-same-site: Strict
+    member:
+      refresh-token-ttl: 30d
+      cookie-name: sgaa_rt
+      cookie-path: /api/auth
+    admin:
+      refresh-token-ttl: 7d
+      cookie-name: sgaa_admin_rt
+      cookie-path: /api/admin/auth
+  # 首个后台账号：sys_user 为空时按这两个环境变量创建超级管理员，首次登录须改密（system.service.AdminBootstrap）
+  init-admin:
+    username: ${SGAA_INIT_ADMIN_USERNAME:}
+    password: ${SGAA_INIT_ADMIN_PASSWORD:}
   # 文件存储：local（开发期，服务器本地目录 + Nginx）或 cos（正式环境）
   storage:
     type: local

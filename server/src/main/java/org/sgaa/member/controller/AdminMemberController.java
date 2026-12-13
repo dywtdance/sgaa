@@ -1,0 +1,81 @@
+package org.sgaa.member.controller;
+
+import org.sgaa.common.ApiResponse;
+import org.sgaa.common.PageResult;
+import org.sgaa.common.web.ClientInfo;
+import org.sgaa.member.dto.AdminMemberDto;
+import org.sgaa.member.service.AdminMemberService;
+import org.sgaa.system.security.AdminPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+
+/** 会员管理（后台页面 MemberList）：列表、详情、审核、停用与恢复。 */
+@RestController
+@RequestMapping("/admin/members")
+@RequiredArgsConstructor
+public class AdminMemberController {
+
+    private final AdminMemberService service;
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('member:view')")
+    public ApiResponse<PageResult<AdminMemberDto.Item>> page(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer gradYear,
+            @RequestParam(defaultValue = "1") @Min(1) long page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) long size) {
+        return ApiResponse.ok(service.page(keyword, status, gradYear, page, size));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('member:view')")
+    public ApiResponse<AdminMemberDto.Detail> detail(@PathVariable long id) {
+        return ApiResponse.ok(service.detail(id));
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAuthority('member:audit')")
+    public ApiResponse<Void> approve(@AuthenticationPrincipal AdminPrincipal me, @PathVariable long id,
+            HttpServletRequest request) {
+        service.approve(me, id, ClientInfo.of(request));
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('member:audit')")
+    public ApiResponse<Void> reject(@AuthenticationPrincipal AdminPrincipal me, @PathVariable long id,
+            @Valid @RequestBody AdminMemberDto.RejectRequest body, HttpServletRequest request) {
+        service.reject(me, id, body.reason(), ClientInfo.of(request));
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/{id}/disable")
+    @PreAuthorize("hasAuthority('member:disable')")
+    public ApiResponse<Void> disable(@AuthenticationPrincipal AdminPrincipal me, @PathVariable long id,
+            @Valid @RequestBody(required = false) AdminMemberDto.ReasonRequest body, HttpServletRequest request) {
+        service.disable(me, id, body == null ? null : body.reason(), ClientInfo.of(request));
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/{id}/restore")
+    @PreAuthorize("hasAuthority('member:disable')")
+    public ApiResponse<Void> restore(@AuthenticationPrincipal AdminPrincipal me, @PathVariable long id,
+            HttpServletRequest request) {
+        service.restore(me, id, ClientInfo.of(request));
+        return ApiResponse.ok();
+    }
+}
