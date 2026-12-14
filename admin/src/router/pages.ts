@@ -1,4 +1,4 @@
-// 后台页面。name 必须与 sys_menu.route_name 一致（server V2__seed_base_data.sql）：
+// 后台页面。name 必须与 sys_menu.route_name 一致（server 的 V2__seed_base_data.sql 及之后的迁移脚本）：
 // 后端按账号的角色返回可进入的 name 列表，路由守卫据此放行，侧边栏也按它生成。
 // 新增页面：在这里加路由，同时在新的迁移脚本里登记 sys_menu 与 sys_permission（并授予 super_admin）。
 import type { RouteRecordRaw } from 'vue-router'
@@ -42,5 +42,11 @@ export const pageRoutes: RouteRecordRaw[] = [
     name: 'OperationLog',
     component: () => import('@/views/system/OperationLogView.vue'),
     meta: { title: '操作日志', menu: true },
+  },
+  {
+    path: 'system/monitor',
+    name: 'ServerMonitor',
+    component: () => import('@/views/system/ServerMonitorView.vue'),
+    meta: { title: '服务监控', menu: true },
   },
 ]

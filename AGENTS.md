@@ -18,7 +18,7 @@
 | :--- | :--- | :--- |
 | `AGENTS.md`（本文） | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
 | `README.md` | 本仓库目录结构、本地启动、部署方式 | 第一次拉取代码时 |
-| `deploy/README.md` | 测试服务器安装与本机连接方式 | 第一次搭环境、改部署时 |
+| `deploy/README.md` | 测试服务器安装与本机连接方式；后端与 Nginx 的部署和发布 | 第一次搭环境、改部署、发布时 |
 | `docs/database.md` | 数据库设计约定、表关系、设计决定记录 | 写任何涉及数据的代码之前 |
 | `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、12 个功能模块、原型数据模型 | 实现任何功能之前 |
 | `sgaa/PHASE1_REQUIREMENTS.md` | 一期相对原型的**变更**：范围、微信对接、登录与账号、通知、正式环境、备案、待确认事项 | 实现任何功能之前。与 `sgaa/SPEC.md` 冲突时以它为准 |
@@ -87,6 +87,8 @@
 | `server/` notify（收件箱、临时密码通知）、member（重置密码）、config.SecurityConfig；`web/src` 我的通知、一级页面顶栏；`admin/src` 通知铃铛、会员重置密码；`AGENTS.md` 第 3 节第 3 条；`docs/database.md` 4.6、第 7 节 | 新建 / 修改 | M1-6 站内通知收件箱（会员与后台）、后台重置会员密码 | 已完成 |
 | `server/` auth（邮箱验证码）、notify（发信）、member（申请与重新提交）、config.SecurityConfig、`pom.xml`、`application*.yml`；`web/src` 认证申请页；`README.md` 环境变量；`docs/database.md` 4.1、4.6、第 7 节 | 新建 / 修改 | 申请认证时邮箱必填并验证（6 位验证码，SMTP 发信），手机号选填（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
 | `server/` auth.captcha、auth.rule、member 与 system 的登录接口、config.SecurityConfig；`web/src`、`admin/src` 登录页与验证码组件、认证申请页；`docs/database.md` 第 1、7 节 | 新建 / 修改 / 删除 | 字符验证码换成弹窗拼图滑块：获取邮箱验证码、前台与后台登录统一使用（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
+| `deploy/README.md` 第 8、9 节、`deploy/app/`（新建）、`README.md` 构建与部署 | 新建 / 修改 | 测试服务器部署后端（jar + systemd）与 Nginx，80 端口对外，供微信测试号回调（用户 2026-12-14 确认用 jar 直接运行） | 已完成（待在服务器上实际走一遍） |
+| `server/` system（服务监控）、`pom.xml`（OSHI）、`db/migration/V3`；`admin/src` 服务监控页；`docs/database.md` 第 6、7 节；`AGENTS.md` 第 2 节 | 新建 / 修改 | 后台「服务监控」页：服务器、后端进程、连接池、MySQL / Redis / 邮件状态、磁盘（用户 2026-12-14 提出） | 已完成（`mvn test` 待用户在本机跑） |
 
 ### 0.5 写文档的约定
 
@@ -111,7 +113,7 @@
 ## 2. 模块职责边界
 
 * **`server/`（包名 `org.sgaa`）**：
-  * 按业务分包：`auth`、`wechat`、`member`、`article`、`photo`、`event`、`interaction`、`moderation`、`notify`、`site`、`system`（后台账号、角色、菜单、权限、操作日志），公共代码放 `common`，框架配置放 `config`。每个模块内部再分 `controller`、`service`、`mapper`、`entity`、`dto`、`rule`。
+  * 按业务分包：`auth`、`wechat`、`member`、`article`、`photo`、`event`、`interaction`、`moderation`、`notify`、`site`、`system`（后台账号、角色、菜单、权限、操作日志、服务监控），公共代码放 `common`，框架配置放 `config`。每个模块内部再分 `controller`、`service`、`mapper`、`entity`、`dto`、`rule`。
   * `rule` 包只放纯业务规则：不依赖 Spring、数据库和当前时间（时间由参数传入），每条规则都要有单元测试，随机用例固定随机种子。
   * `entity` 与 `mapper` 由 `server/tools/gen_entities.py` 从 `V1__init_schema.sql` 生成，字段与表一一对应。之后改表结构时，新增 Flyway 脚本并手工同步实体，不要重新生成覆盖。
   * **Lombok 使用约定**（配置见 `server/lombok.config`）：实体用 `@Getter` `@Setter`，**不用 `@Data`**（它生成的 `toString` 会把密码哈希、令牌哈希打进日志，`equals`/`hashCode` 基于可变字段也容易出错）；Service 等 Spring Bean 用 `@RequiredArgsConstructor` 做构造器注入，字段声明为 `private final`；需要日志的类用 `@Slf4j`。DTO 优先用 Java `record`。

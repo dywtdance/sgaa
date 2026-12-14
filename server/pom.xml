@@ -23,6 +23,8 @@
         <!-- 1.22.2 及以下有 CVE-2026-71497，在 1.23.1 修复 -->
         <jsoup.version>1.24.1</jsoup.version>
         <zxing.version>3.5.4</zxing.version>
+        <!-- OSHI 7.x 的 oshi-core 用 JNA，支持 JDK 8+；oshi-core-ffm 要 JDK 25，这里不用 -->
+        <oshi.version>7.8.0</oshi.version>
         <!-- lombok.version 由 spring-boot-dependencies 管理 -->
     </properties>
 
@@ -111,6 +113,13 @@
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
             <version>${zxing.version}</version>
+        </dependency>
+
+        <!-- 服务监控：读取服务器 CPU、内存、磁盘、系统信息（system.service.MonitorService），MIT 许可 -->
+        <dependency>
+            <groupId>com.github.oshi</groupId>
+            <artifactId>oshi-core</artifactId>
+            <version>${oshi.version}</version>
         </dependency>
 
         <!-- Lombok：只在编译期生效，不进入最终 jar -->

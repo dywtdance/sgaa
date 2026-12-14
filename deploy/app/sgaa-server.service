@@ -1,0 +1,35 @@
+# SGAA 后端（Spring Boot jar）的 systemd 服务。安装与发布见 deploy/README.md 第 8 节。
+# 环境变量在 /etc/sgaa/sgaa-server.env（模板 deploy/app/sgaa-server.env.example），只有 root 可读。
+#
+# 内存：服务器 4G，MySQL 上限 1200M、Redis 320M（docker-compose.yml），后端堆 640M、进程上限 1100M。
+
+[Unit]
+Description=SGAA backend (Spring Boot)
+# MySQL、Redis 用 Docker 或直接安装都可以；它们还没就绪时后端启动失败，10 秒后自动重试
+After=network-online.target docker.service mysql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sgaa
+Group=sgaa
+WorkingDirectory=/srv/sgaa/server
+EnvironmentFile=/etc/sgaa/sgaa-server.env
+# jna.tmpdir：服务监控用的 OSHI 经 JNA 解压本地库，默认放在家目录下的缓存目录，而这里家目录只读，改放私有 /tmp
+ExecStart=/usr/bin/java -Xms256m -Xmx640m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.awt.headless=true -Djna.tmpdir=/tmp/jna -jar /srv/sgaa/server/sgaa-server.jar
+# Spring Boot 收到 SIGTERM 正常退出时返回 143
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+MemoryMax=1100M
+
+# 加固：系统目录只读，只能写上传目录和日志目录；临时文件放在本服务私有的 /tmp
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/sgaa/uploads /var/log/sgaa
+
+[Install]
+WantedBy=multi-user.target

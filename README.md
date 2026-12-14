@@ -135,7 +135,7 @@ npm --prefix web run build             # web/dist
 npm --prefix admin run build           # admin/dist
 ```
 
-服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 已用 `deploy/docker-compose.yml` 编排（见 `deploy/README.md`），Nginx 与后端容器在 M0 后续补充。
+服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 由 systemd 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 用 `deploy/docker-compose.yml` 编排。服务器安装步骤见 [`deploy/README.md`](deploy/README.md) 第 8 节；之后每次发布在本机执行 `.\deploy\app\publish.ps1 -Server root@<服务器IP>`，构建、上传、重启一步完成。
 
 ## 文档索引
 
@@ -143,7 +143,7 @@ npm --prefix admin run build           # admin/dist
 | :--- | :--- | :--- |
 | [`AGENTS.md`](AGENTS.md) | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
 | `README.md`（本文） | 目录结构、本地开发、配置与部署 | 第一次拉取代码时 |
-| [`deploy/README.md`](deploy/README.md) | 测试服务器安装 MySQL、Redis（Docker 或直接安装）；本机经 SSH 隧道连接 | 第一次搭环境时 |
+| [`deploy/README.md`](deploy/README.md) | 测试服务器安装 MySQL、Redis（Docker 或直接安装）；本机经 SSH 隧道连接；后端与 Nginx 的部署和发布（第 8 节） | 第一次搭环境、发布时 |
 | [`docs/database.md`](docs/database.md) | 数据库设计约定、表关系、设计决定记录；逐列定义见 Flyway 脚本 | 写任何涉及数据的代码之前 |
 | [`server/src/main/resources/db/migration/README.md`](server/src/main/resources/db/migration/README.md) | Flyway 脚本命名与修改规则 | 改表结构之前 |
 | `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、功能模块、原型数据模型 | 实现任何功能之前 |

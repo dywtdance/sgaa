@@ -1,6 +1,6 @@
 # 部署说明（deploy/README.md）
 
-> **本文档负责**：测试服务器上 MySQL、Redis（以及后续的 Nginx、后端）的安装与运行，本机开发怎样连接测试服务器。
+> **本文档负责**：测试服务器上 MySQL、Redis、后端与 Nginx 的安装、运行和发布，本机开发怎样连接测试服务器。
 > **不负责**：环境变量的含义（见根目录 `README.md`“配置与环境”）、正式服务器迁移（M5 补充）。
 
 ## 1. 整体安排
@@ -258,8 +258,159 @@ sshd -t && systemctl reload ssh
 
 关闭后**不要断开当前窗口**，另开一个窗口用 `ssh root@<服务器IP>` 测试能登录，再关旧窗口。
 
-## 8. 待补充
+## 8. 测试站点：后端与 Nginx
 
-* Nginx 与后端容器、测试站点的部署脚本（M0）
+后端以 jar 直接运行，由 systemd 管理（开机自启、崩溃后自动重启）；Nginx 监听 80 端口，按路径分发到前端文件和后端（`deploy/nginx/sgaa.conf`）。微信测试号的接口配置要求公网 80 或 443 端口可访问，这一节做完就满足了。
+
+| 位置 | 内容 | 属主与权限 |
+| :--- | :--- | :--- |
+| `/srv/sgaa/app` | 仓库（第 2.4 节 `git clone`），Nginx 配置、服务文件从这里取 | root |
+| `/srv/sgaa/server/sgaa-server.jar` | 后端 | root，644 |
+| `/srv/sgaa/web`、`/srv/sgaa/admin` | 会员网站、管理后台的构建结果；上一版保留为 `web.old`、`admin.old` | root，所有人可读 |
+| `/srv/sgaa/uploads` | 开发期本地图片（`SGAA_UPLOAD_DIR`） | sgaa，755 |
+| `/etc/sgaa/sgaa-server.env` | 后端的环境变量，含密码和密钥 | root，600 |
+| `/var/log/sgaa/server.log` | 后端日志，按天切分、保留 30 天 | sgaa |
+
+以下命令都在服务器上以 root 执行，第 8.7 节在本机执行。开始前先在服务器上 `cd /srv/sgaa/app && git pull`，拿到 `deploy/app/` 下的文件。
+
+### 8.1 安装 Java 21 与 Nginx
+
+Debian 13 自带的软件源里就有，不用另加源：
+
+```bash
+apt update
+apt install -y openjdk-21-jre-headless nginx curl
+java -version      # 应为 21.x
+nginx -v
+```
+
+`headless` 版不带图形界面，后端生成拼图验证码用的绘图功能在里面，够用。
+
+### 8.2 运行账号与目录
+
+后端用专门的 `sgaa` 账号运行，不用 root；这个账号不能登录。
+
+```bash
+useradd --system --home-dir /srv/sgaa --shell /usr/sbin/nologin sgaa
+mkdir -p /srv/sgaa/server /srv/sgaa/web /srv/sgaa/admin /srv/sgaa/uploads /var/log/sgaa /etc/sgaa
+chown sgaa:sgaa /srv/sgaa/uploads /var/log/sgaa
+chmod 755 /srv/sgaa/uploads
+```
+
+### 8.3 环境变量文件
+
+```bash
+cp /srv/sgaa/app/deploy/app/sgaa-server.env.example /etc/sgaa/sgaa-server.env
+chmod 600 /etc/sgaa/sgaa-server.env
+openssl rand -base64 48      # 执行两次，分别填 SGAA_JWT_SECRET、SGAA_ADMIN_JWT_SECRET
+vi /etc/sgaa/sgaa-server.env
+```
+
+要填的项：
+
+| 变量 | 填什么 |
+| :--- | :--- |
+| `DB_PASSWORD` | `deploy/.env` 里的 `SGAA_TEST_DB_PASSWORD` |
+| `REDIS_PASSWORD` | `deploy/.env` 里的 `REDIS_PASSWORD` |
+| `SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET` | 上面生成的两个随机串，两者不同，也不要和本机开发用的相同 |
+| `SGAA_PUBLIC_BASE_URL` | `http://<公网IP>`，末尾不加斜杠 |
+| `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` | 测试站点的首个超级管理员；首次登录改密后删掉这两行（第 8.7 节） |
+| `MAIL_USERNAME`、`MAIL_PASSWORD` | 发验证码的邮箱和授权码；不是 QQ 邮箱时一并改 `MAIL_HOST` |
+
+其余项模板里已经按测试站点填好：连 `sgaa_test` 库和 Redis 0 号库、后端只监听 `127.0.0.1:8080`、日志级别 INFO、日志写 `/var/log/sgaa/server.log`、关闭微信扫码模拟。
+
+这个文件里的密码和密钥另外存一份到密码管理器。改了它之后要 `systemctl restart sgaa-server` 才生效。
+
+### 8.4 systemd 服务
+
+```bash
+cp /srv/sgaa/app/deploy/app/sgaa-server.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable sgaa-server     # 开机自启。jar 还没上传，先不启动，第 8.7 节发布时会启动
+```
+
+服务文件里限定了内存：Java 堆 640M、整个进程不超过 1100M（与 MySQL 的 1200M、Redis 的 320M 加起来，在 4G 服务器上留有余量）；并且只允许写上传目录和日志目录。
+
+### 8.5 Nginx
+
+```bash
+# Debian 自带的默认站点占着 80 端口的“默认站点”位置，用 IP 访问时会显示它，先去掉
+rm -f /etc/nginx/sites-enabled/default
+# 直接链接仓库里的配置：以后 git pull 更新了配置，只需重新加载
+ln -sf /srv/sgaa/app/deploy/nginx/sgaa.conf /etc/nginx/sites-enabled/sgaa.conf
+nginx -t && systemctl reload nginx
+```
+
+`nginx -t` 应输出 `syntax is ok` 和 `test is successful`。此时打开 `http://<公网IP>/` 会是 404 或 500，因为前端还没上传，正常。
+
+### 8.6 腾讯云放行 80 端口
+
+在腾讯云控制台找到这台服务器的**安全组**（云服务器 CVM）或**防火墙**（轻量应用服务器），入站规则添加：协议 TCP、端口 80、来源 `0.0.0.0/0`、策略允许。
+
+同时确认入站规则里**没有**放行 8080、3306、6379：后端、MySQL、Redis 都只给本机用。
+
+### 8.7 发布
+
+在本机 PowerShell 里执行，构建后端和两个前端并上传，然后重启后端（要求第 7 节的密钥登录已经配好）：
+
+```powershell
+cd D:\code\sgaa-app
+.\deploy\app\publish.ps1 -Server root@<服务器IP>
+```
+
+| 参数 | 作用 |
+| :--- | :--- |
+| `-Only server`（或 `web`、`admin`） | 只发布其中一部分，比如只改了前端 |
+| `-SkipTests` | 打包后端时跳过测试，刚在本机跑过 `mvn test` 时用 |
+
+提示“无法加载，因为在此系统上禁止运行脚本”时，先执行一次 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。
+
+脚本依次做的事（也可以照着手动做）：
+
+1. `mvn package` 打出 `server/target/sgaa-server-*.jar`，`scp` 到服务器的 `sgaa-server.jar.new`，换名后 `systemctl restart sgaa-server`，等 `/api/health` 有响应（最多 60 秒）；
+2. `npm run build` 构建会员网站，上传到 `/srv/sgaa/web.new`，传完后把旧的 `web` 改名为 `web.old`、`web.new` 改名为 `web`；
+3. 管理后台同上，目录是 `/srv/sgaa/admin`。
+
+**第一次发布后**：
+
+1. 后端第一次启动时 Flyway 在 `sgaa_test` 里建表，并按 `SGAA_INIT_ADMIN_*` 建好首个超级管理员；
+2. 浏览器打开 `http://<公网IP>/admin/`，用这个账号登录，按提示改密；
+3. 回到服务器，从 `/etc/sgaa/sgaa-server.env` 删掉 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` 两行，`systemctl restart sgaa-server`。
+
+### 8.8 检查
+
+服务器上：
+
+```bash
+systemctl status sgaa-server --no-pager      # active (running)
+curl -s http://127.0.0.1:8080/api/health     # 直连后端
+curl -s http://127.0.0.1/api/health          # 经过 Nginx
+ss -lntp | grep -E ':80 |:8080 '             # 8080 只应出现 127.0.0.1，80 是 0.0.0.0
+```
+
+本机浏览器：
+
+* `http://<公网IP>/` 打开会员网站，`http://<公网IP>/admin/` 打开管理后台；
+* 走一遍登录（拼图滑块）和认证申请里的获取邮箱验证码；
+* 管理后台「系统管理 → 服务监控」能看到服务器 CPU、内存、磁盘，后端进程，以及 MySQL、Redis、邮件都是“正常”；
+* 在服务器上 `grep 'ip=' /var/log/sgaa/server.log | tail -3`，访问日志里的 `ip=` 应是你本机的公网 IP，而不是 `127.0.0.1`。是 `127.0.0.1` 说明 Nginx 转发的真实 IP 没有生效，按 IP 的登录限流和发信限流会把所有人算成同一个人，要先排查。
+
+### 8.9 常用操作
+
+| 操作 | 命令 |
+| :--- | :--- |
+| 看后端日志 | `journalctl -u sgaa-server -f`，或 `tail -f /var/log/sgaa/server.log` |
+| 看 Nginx 访问日志 | `tail -f /var/log/nginx/sgaa.access.log`；用户报错给出的追踪号在这里是 `rid=` |
+| 重启 / 停止后端 | `systemctl restart sgaa-server` / `systemctl stop sgaa-server` |
+| 改了环境变量 | 编辑 `/etc/sgaa/sgaa-server.env`，然后 `systemctl restart sgaa-server` |
+| 更新 Nginx 配置 | `cd /srv/sgaa/app && git pull && nginx -t && systemctl reload nginx` |
+| 前端退回上一版 | `cd /srv/sgaa && mv web web.bad && mv web.old web`（管理后台把 `web` 换成 `admin`） |
+| 后端退回上一版 | 本机切到上一个提交，`publish.ps1 -Only server` 重新发布 |
+
+后端日志同时写进 systemd 日志（`journalctl`）和 `/var/log/sgaa/server.log`：前者看启动失败最方便（比如数据库连不上），后者保留 30 天、方便按追踪号查。
+
+## 9. 待补充
+
+* 微信测试号的接口配置地址与 Token：M1-5 接入微信时填写（测试号要求 80 或 443 端口，第 8 节已满足）
 * 数据库每日备份：加密后上传 COS，保留 30 天（M5）
-* 正式服务器迁移手册（M5）
+* 正式服务器迁移手册、HTTPS 与正式域名（M5、M6）

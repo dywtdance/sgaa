@@ -1,4 +1,4 @@
-// 系统管理接口：后台账号、角色、菜单、操作日志（server：system.controller）。
+// 系统管理接口：后台账号、角色、菜单、操作日志、服务监控（server：system.controller）。
 import { http } from './http'
 
 export interface PageResult<T> {
@@ -181,4 +181,88 @@ export interface OperationLog {
 export const operationLogApi = {
   page: (query: { module?: string; action?: string; from?: string; to?: string; page: number; size: number }) =>
     http.get<PageResult<OperationLog>>('/admin/operation-logs', query),
+}
+
+// ---------------------------------------------------------------- 服务监控
+// 容量单位是字节，比例是 0–1 的小数，取不到的数值为 -1，时长单位是秒（server：system.dto.MonitorDto）。
+
+export interface MonitorServer {
+  os: string
+  cpuModel: string
+  logicalCores: number
+  physicalCores: number
+  cpuUsage: number
+  load1: number
+  load5: number
+  load15: number
+  memoryTotal: number
+  memoryUsed: number
+  swapTotal: number
+  swapUsed: number
+  uptime: number
+}
+
+export interface MonitorProcess {
+  pid: number
+  /** jar 的版本号；本机从 IDE 启动时为 null */
+  version: string | null
+  jarName: string | null
+  /** jar 文件的修改时间，即最近一次发布的时间 */
+  deployedAt: string | null
+  profiles: string[]
+  javaVersion: string
+  vmName: string
+  startedAt: string
+  uptime: number
+  cpuUsage: number
+  /** 进程实际占用的物理内存，取不到为 -1 */
+  residentMemory: number
+  heapUsed: number
+  heapCommitted: number
+  heapMax: number
+  nonHeapUsed: number
+  threads: number
+  peakThreads: number
+  daemonThreads: number
+  loadedClasses: number
+  gcCount: number
+  gcTimeMs: number
+}
+
+export interface MonitorDisk {
+  mount: string
+  type: string
+  total: number
+  used: number
+  available: number
+  usage: number
+}
+
+export interface MonitorPool {
+  active: number
+  idle: number
+  total: number
+  max: number
+  waiting: number
+}
+
+export interface MonitorDependency {
+  name: string
+  status: 'up' | 'warn' | 'down'
+  detail: string
+  latencyMs: number | null
+}
+
+export interface MonitorSnapshot {
+  sampledAt: string
+  server: MonitorServer | null
+  serverError: string | null
+  process: MonitorProcess
+  disks: MonitorDisk[]
+  pool: MonitorPool | null
+  dependencies: MonitorDependency[]
+}
+
+export const monitorApi = {
+  snapshot: () => http.get<MonitorSnapshot>('/admin/monitor'),
 }

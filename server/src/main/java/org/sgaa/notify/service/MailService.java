@@ -4,6 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
@@ -83,6 +84,15 @@ public class MailService {
         delivery.setStatus("sent");
         delivery.setSentAt(LocalDateTime.now(clock));
         deliveryMapper.insert(delivery);
+    }
+
+    /** SMTP 与发件人都配好时返回 SMTP 服务器地址，供服务监控页显示；没配返回空。不去连接 SMTP。 */
+    public Optional<String> configuredHost() {
+        JavaMailSender sender = senders.getIfAvailable();
+        if (sender == null || !configured(sender) || isBlank(from.from())) {
+            return Optional.empty();
+        }
+        return Optional.of(sender instanceof JavaMailSenderImpl impl ? impl.getHost() : "SMTP");
     }
 
     private void fail(NotificationDelivery delivery, String errorCode, String errorMsg) {
