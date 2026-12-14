@@ -12,6 +12,7 @@ export const moduleLabels: Record<string, string> = {
   comment: '留言与评论',
   notice: '通知',
   site: '站点设置',
+  wechat: '微信配置',
 }
 
 export const actionLabels: Record<string, string> = {

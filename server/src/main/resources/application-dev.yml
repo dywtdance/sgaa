@@ -41,12 +41,11 @@ sgaa:
     local:
       root-dir: ${SGAA_UPLOAD_DIR:./uploads}
       public-url-prefix: ${SGAA_UPLOAD_URL_PREFIX:/uploads}
+  # 加密数据库里的密钥类配置（微信 AppSecret 等，common.crypto.SecretCipher）。测试与正式各一把，只从环境变量读取。
+  # 本机开发可以不配，此时后台「微信配置」不能保存密钥
+  secret-key: ${SGAA_SECRET_KEY:}
   wechat:
-    # 微信测试号参数，只从环境变量读取
-    app-id: ${WECHAT_APP_ID:}
-    app-secret: ${WECHAT_APP_SECRET:}
-    token: ${WECHAT_TOKEN:}
-    aes-key: ${WECHAT_AES_KEY:}
+    # 公众号参数（AppID、AppSecret、Token 等）存数据库，在后台「微信配置」里填，不用环境变量。
     # 微信测试号接通前，用接口模拟“扫码关联微信”走通认证申请（wechat.controller.DevWechatController）。
     # 只在本机开发时打开；测试服务器对外开放时不要打开
     dev-simulate: ${SGAA_WECHAT_SIMULATE:false}

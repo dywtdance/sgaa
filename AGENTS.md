@@ -88,7 +88,9 @@
 | `server/` auth（邮箱验证码）、notify（发信）、member（申请与重新提交）、config.SecurityConfig、`pom.xml`、`application*.yml`；`web/src` 认证申请页；`README.md` 环境变量；`docs/database.md` 4.1、4.6、第 7 节 | 新建 / 修改 | 申请认证时邮箱必填并验证（6 位验证码，SMTP 发信），手机号选填（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
 | `server/` auth.captcha、auth.rule、member 与 system 的登录接口、config.SecurityConfig；`web/src`、`admin/src` 登录页与验证码组件、认证申请页；`docs/database.md` 第 1、7 节 | 新建 / 修改 / 删除 | 字符验证码换成弹窗拼图滑块：获取邮箱验证码、前台与后台登录统一使用（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
 | `deploy/README.md` 第 8、9 节、`deploy/app/`（新建）、`README.md` 构建与部署 | 新建 / 修改 | 测试服务器部署后端（jar + systemd）与 Nginx，80 端口对外，供微信测试号回调（用户 2026-12-14 确认用 jar 直接运行） | 已完成（待在服务器上实际走一遍） |
-| `server/` system（服务监控）、`pom.xml`（OSHI）、`db/migration/V3`；`admin/src` 服务监控页；`docs/database.md` 第 6、7 节；`AGENTS.md` 第 2 节 | 新建 / 修改 | 后台「服务监控」页：服务器、后端进程、连接池、MySQL / Redis / 邮件状态、磁盘（用户 2026-12-14 提出） | 已完成（`mvn test` 待用户在本机跑） |
+| `server/` system（服务监控）、`pom.xml`（OSHI）、`db/migration/V3`；`admin/src` 服务监控页；`docs/database.md` 第 6、7 节；`AGENTS.md` 第 2 节 | 新建 / 修改 | 后台「服务监控」页：服务器、后端进程、连接池、MySQL / Redis / 邮件状态、磁盘（用户 2026-12-14 提出） | 已完成 |
+| `docs/database.md` 第 1、7 节；`deploy/README.md` 第 1、8、9 节 | 修改 | 测试（演示）环境与正式环境按腾讯云账号完全隔离；所有环境的图片都存 COS，测试与正式各用自己账号下的桶，对象键不加前缀（用户 2026-12-14 确认） | 已完成 |
+| `server/` wechat（配置、回调、access_token、推送处理）、common.crypto、config（CryptoConfig、SecurityConfig）、`db/migration/V4`、`application-*.yml`；`admin/src` 微信配置页；`README.md`、`deploy/` 环境变量；`docs/database.md` 第 2、4.7、6、7 节 | 新建 / 修改 | M1-5 第一批：微信参数加密存库与后台配置页、回调接口、access_token 缓存、关注 / 取关处理 | 已完成（`mvn test` 待用户在本机跑） |
 
 ### 0.5 写文档的约定
 

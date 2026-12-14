@@ -49,7 +49,9 @@ public enum ErrorCode {
     INTERNAL_ERROR(50000, 500, "服务器开小差了，请稍后再试"),
 
     /** 邮件发不出去（SMTP 未配置、连不上或被拒）；站内业务不受影响，稍后可重试。 */
-    MAIL_SEND_FAILED(50300, 503, "邮件发送失败，请稍后再试");
+    MAIL_SEND_FAILED(50300, 503, "邮件发送失败，请稍后再试"),
+    /** 微信功能没配置好，或调用微信接口失败。 */
+    WECHAT_UNAVAILABLE(50301, 503, "微信服务暂时不可用，请稍后再试");
 
     private final int code;
     private final int httpStatus;

@@ -39,11 +39,9 @@ sgaa:
       secret-key: ${COS_SECRET_KEY}
       # 绑定已备案的自定义域名，例如 https://img.<正式域名>
       public-url-prefix: ${COS_PUBLIC_URL_PREFIX}
-  wechat:
-    app-id: ${WECHAT_APP_ID}
-    app-secret: ${WECHAT_APP_SECRET}
-    token: ${WECHAT_TOKEN}
-    aes-key: ${WECHAT_AES_KEY}
+  # 加密数据库里的密钥类配置（微信 AppSecret 等），与测试环境不同；缺了启动失败。
+  # 公众号参数本身存数据库，在后台「微信配置」里填
+  secret-key: ${SGAA_SECRET_KEY}
 
 logging:
   level:

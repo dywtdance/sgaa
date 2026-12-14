@@ -49,4 +49,10 @@ export const pageRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/system/ServerMonitorView.vue'),
     meta: { title: '服务监控', menu: true },
   },
+  {
+    path: 'system/wechat',
+    name: 'WechatConfig',
+    component: () => import('@/views/system/WechatConfigView.vue'),
+    meta: { title: '微信配置', menu: true },
+  },
 ]

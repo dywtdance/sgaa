@@ -5,6 +5,8 @@
 
 ## 1. 整体安排
 
+本文的服务器是**测试环境**（也作演示环境），在开发者个人的腾讯云账号下，只放虚构数据。正式环境由客户单位的账号另开服务器、域名、备案和存储桶，与测试环境完全隔离，只共用代码（`docs/database.md` 第 7 节 2026-12-14），准备清单见第 9 节。
+
 | 用途 | MySQL 库与账号 | Redis 库号 | 谁在用 |
 | :--- | :--- | :--- | :--- |
 | 本机开发 | `sgaa_dev` | 1 | 你在本机运行的后端，通过 SSH 隧道连接；可随时删库重建 |
@@ -267,7 +269,7 @@ sshd -t && systemctl reload ssh
 | `/srv/sgaa/app` | 仓库（第 2.4 节 `git clone`），Nginx 配置、服务文件从这里取 | root |
 | `/srv/sgaa/server/sgaa-server.jar` | 后端 | root，644 |
 | `/srv/sgaa/web`、`/srv/sgaa/admin` | 会员网站、管理后台的构建结果；上一版保留为 `web.old`、`admin.old` | root，所有人可读 |
-| `/srv/sgaa/uploads` | 开发期本地图片（`SGAA_UPLOAD_DIR`） | sgaa，755 |
+| `/srv/sgaa/uploads` | 本地图片目录（`SGAA_UPLOAD_DIR`）。图片改存 COS 后去掉，在那之前服务文件引用它，必须存在 | sgaa，755 |
 | `/etc/sgaa/sgaa-server.env` | 后端的环境变量，含密码和密钥 | root，600 |
 | `/var/log/sgaa/server.log` | 后端日志，按天切分、保留 30 天 | sgaa |
 
@@ -303,6 +305,7 @@ chmod 755 /srv/sgaa/uploads
 cp /srv/sgaa/app/deploy/app/sgaa-server.env.example /etc/sgaa/sgaa-server.env
 chmod 600 /etc/sgaa/sgaa-server.env
 openssl rand -base64 48      # 执行两次，分别填 SGAA_JWT_SECRET、SGAA_ADMIN_JWT_SECRET
+openssl rand -base64 32      # 填 SGAA_SECRET_KEY（加密数据库里的微信 AppSecret 等）
 vi /etc/sgaa/sgaa-server.env
 ```
 
@@ -313,6 +316,7 @@ vi /etc/sgaa/sgaa-server.env
 | `DB_PASSWORD` | `deploy/.env` 里的 `SGAA_TEST_DB_PASSWORD` |
 | `REDIS_PASSWORD` | `deploy/.env` 里的 `REDIS_PASSWORD` |
 | `SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET` | 上面生成的两个随机串，两者不同，也不要和本机开发用的相同 |
+| `SGAA_SECRET_KEY` | 上面 `openssl rand -base64 32` 的结果。丢了已保存的微信密钥就解不开，要到后台重新填写 |
 | `SGAA_PUBLIC_BASE_URL` | `http://<公网IP>`，末尾不加斜杠 |
 | `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` | 测试站点的首个超级管理员；首次登录改密后删掉这两行（第 8.7 节） |
 | `MAIL_USERNAME`、`MAIL_PASSWORD` | 发验证码的邮箱和授权码；不是 QQ 邮箱时一并改 `MAIL_HOST` |
@@ -410,6 +414,16 @@ ss -lntp | grep -E ':80 |:8080 '             # 8080 只应出现 127.0.0.1，80 
 后端日志同时写进 systemd 日志（`journalctl`）和 `/var/log/sgaa/server.log`：前者看启动失败最方便（比如数据库连不上），后者保留 30 天、方便按追踪号查。
 
 ## 9. 待补充
+
+**正式上线前客户单位要准备的东西**（单位备案通常要一到几周，是上线的关键路径，建议与开发同时进行）：
+
+* 客户单位实名认证的腾讯云账号，并在该账号下购买服务器（与测试服务器同规格的轻量应用服务器即可）
+* 单位名下的域名与 ICP 单位备案；备案通过后办理公安联网备案（“是否提供互联网交互服务”选“是”），审核通过后 30 日内在网页底部挂上公安备案号；ICP 备案号也挂在网页底部并链接到工信部网站
+* 单位主体、已认证的微信服务号；备案通过后才能配置网页授权域名与 JS 接口安全域名
+* 该账号下的 COS 存储桶：站点图片一个、数据库备份一个（私有）；访问密钥用 CAM 子账号，只授权这两个桶
+* 正式域名下的公司邮箱，用作验证码发信地址（如 `noreply@<正式域名>`）
+
+其他：
 
 * 微信测试号的接口配置地址与 Token：M1-5 接入微信时填写（测试号要求 80 或 443 端口，第 8 节已满足）
 * 数据库每日备份：加密后上传 COS，保留 30 天（M5）

@@ -123,7 +123,7 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |
-| `WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_TOKEN`、`WECHAT_AES_KEY` | 微信测试号 / 正式服务号参数 |
+| `SGAA_SECRET_KEY` | 加密数据库里的密钥类配置（微信 AppSecret、Token、EncodingAESKey）的主密钥：32 字节随机数的 Base64，用 `openssl rand -base64 32` 生成，测试与正式环境不同。丢了就解不开已保存的密钥，要到后台重新填写；正式环境不设无法启动。微信公众号参数本身存数据库，在后台「系统管理 → 微信配置」里填，不用环境变量 |
 | `SGAA_LOG_FILE` | 仅正式环境：日志文件路径，默认 `/var/log/sgaa/server.log`；按天切分、保留 30 天。其他环境只输出到控制台，需要文件时设置 `LOGGING_FILE_NAME` |
 | `COS_REGION`、`COS_BUCKET`、`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_PUBLIC_URL_PREFIX` | 正式环境对象存储 |
 
