@@ -53,7 +53,8 @@ export interface ProfileForm {
 }
 
 export interface ApplyForm extends ProfileForm {
-  wechatTicket: string
+  /** 可选：已拿到微信身份（如在微信内打开网站）时随申请一起绑定；不传则只建网站账号 */
+  wechatTicket?: string
   username: string
   password: string
   privacyAgreed: boolean
@@ -77,6 +78,6 @@ export const authApi = {
     http.post<TokenResponse>('/auth/password', form),
   myApplication: () => http.get<Application>('/me/application'),
   resubmit: (form: ProfileForm) => http.put<void>('/me/application', form),
-  /** 仅开发联调：模拟扫码关联微信（后端 SGAA_WECHAT_SIMULATE=true 时才有） */
+  /** 仅开发联调：模拟扫码拿到微信身份凭据（后端 SGAA_WECHAT_SIMULATE=true 时才有），供 M1-5“关联微信”使用 */
   simulateWechat: () => http.post<{ wechatTicket: string }>('/dev/wechat-ticket'),
 }

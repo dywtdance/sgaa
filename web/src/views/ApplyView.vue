@@ -1,16 +1,17 @@
 <script setup lang="ts">
-// 校友认证申请（SPEC 2.2；一期流程见 PHASE1_REQUIREMENTS 3.4）。
-// 游客：先关联微信，再填写资料、设置登录名和密码，提交后为待审核并自动登录。
-// 已驳回的会员：回填上次的资料，修改后重新提交。
-// 关联微信：电脑上扫带参数二维码、微信内静默授权，在接通微信测试号后加入；
-// 在此之前，本机开发可打开后端的扫码模拟（SGAA_WECHAT_SIMULATE=true）走通流程。
-import { computed, onMounted, reactive, ref } from 'vue'
+// 校友认证申请（SPEC 2.2）。
+// 游客：填写资料、设置登录名和密码，提交后为待审核并自动登录。已驳回的会员：回填上次的资料，修改后重新提交。
+// 不需要微信：网站账号是会员的身份，关联微信是之后在“我的”里做的可选项（微信内免密登录、接收服务号通知），
+// 见 docs/database.md 第 7 节 2026-12-14 的决定。
+// 已填的内容存在内存草稿里（stores/applyDraft），去看隐私政策再回来不会丢。
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, CellGroup, Checkbox, Field, Form, showSuccessToast } from 'vant'
 import { authApi } from '@/api/auth'
 import { errorMessage } from '@/api/http'
 import CaptchaImage from '@/components/CaptchaImage.vue'
 import TopBar from '@/components/TopBar.vue'
+import { useApplyDraftStore } from '@/stores/applyDraft'
 import { useAuthStore } from '@/stores/auth'
 import {
   checkContact,
@@ -23,6 +24,7 @@ import {
 } from '@/utils/profileRules'
 
 const auth = useAuthStore()
+const draft = useApplyDraftStore()
 const router = useRouter()
 
 /** guest 首次申请；resubmit 被驳回后重新提交；blocked 当前状态不能申请 */
@@ -31,37 +33,13 @@ const mode = computed(() => {
   return auth.me.status === 'rejected' ? 'resubmit' : 'blocked'
 })
 
-const form = reactive({
-  realName: '',
-  gradYear: '',
-  major: '',
-  studentNo: '',
-  phone: '',
-  email: '',
-  recommender: '',
-  applyNote: '',
-  username: '',
-  password: '',
-  confirm: '',
-  privacyAgreed: false,
-  captchaCode: '',
-})
+const form = draft.form
+const captchaCode = ref('')
 const rejectReason = ref<string | null>(null)
-const wechatTicket = ref<string | null>(null)
-const wechatError = ref('')
 const captchaId = ref<string | null>(null)
 const captchaRef = ref<InstanceType<typeof CaptchaImage>>()
 const submitting = ref(false)
 const error = ref('')
-
-async function linkWechat() {
-  wechatError.value = ''
-  try {
-    wechatTicket.value = (await authApi.simulateWechat()).wechatTicket
-  } catch {
-    wechatError.value = '微信关联暂未开放，请稍后再来'
-  }
-}
 
 const contactRule = { validator: () => checkContact(form.phone, form.email) }
 
@@ -81,33 +59,38 @@ function profile() {
 async function submit() {
   if (submitting.value) return
   error.value = ''
-  if (mode.value === 'guest' && !form.privacyAgreed) {
-    error.value = '请阅读并同意隐私政策'
-    return
+  if (mode.value === 'guest') {
+    if (!form.privacyAgreed) {
+      error.value = '请阅读并同意隐私政策'
+      return
+    }
+    if (!captchaId.value) {
+      error.value = '验证码没有加载出来，请点击验证码图片刷新'
+      return
+    }
   }
   submitting.value = true
   try {
     if (mode.value === 'guest') {
-      if (!wechatTicket.value || !captchaId.value) return
       await auth.apply({
         ...profile(),
-        wechatTicket: wechatTicket.value,
         username: form.username.trim(),
         password: form.password,
         privacyAgreed: form.privacyAgreed,
-        captchaId: captchaId.value,
-        captchaCode: form.captchaCode.trim(),
+        captchaId: captchaId.value!,
+        captchaCode: captchaCode.value.trim(),
       })
     } else {
       await authApi.resubmit(profile())
       await auth.loadMe()
     }
+    draft.clear()
     showSuccessToast('已提交，请等待审核')
     await router.replace('/me')
   } catch (e) {
     error.value = errorMessage(e)
     if (mode.value === 'guest') {
-      form.captchaCode = ''
+      captchaCode.value = ''
       await captchaRef.value?.reload()
     }
   } finally {
@@ -116,10 +99,17 @@ async function submit() {
 }
 
 onMounted(async () => {
-  if (mode.value !== 'resubmit') return
+  if (mode.value === 'guest') {
+    draft.claim('guest')
+    return
+  }
+  if (mode.value !== 'resubmit' || !auth.me) return
+  // 刚才填过（去看了别的页面又回来）就保留填的内容，只重新取驳回原因
+  const kept = draft.claim(auth.me.id)
   try {
     const app = await authApi.myApplication()
     rejectReason.value = app.rejectReason
+    if (kept) return
     Object.assign(form, {
       realName: app.realName,
       gradYear: String(app.gradYear),
@@ -149,22 +139,11 @@ onMounted(async () => {
     </template>
 
     <template v-else>
-      <section v-if="mode === 'guest'" class="auth-step" aria-labelledby="step-wechat">
-        <h2 id="step-wechat" class="auth-step__title">第一步 · 关联微信</h2>
-        <p class="auth-step__text">微信是校友身份的依据，一个微信只能绑定一个账号。认证通过后，在微信中打开网站可免密登录。</p>
-        <p v-if="wechatTicket" class="auth-step__done">✓ 微信已关联，请在 30 分钟内完成下面的申请</p>
-        <template v-else>
-          <Button block plain type="primary" @click="linkWechat">关联微信</Button>
-          <p v-if="wechatError" class="auth-page__error" role="alert">{{ wechatError }}</p>
-        </template>
-      </section>
-
       <div v-if="mode === 'resubmit' && rejectReason" class="auth-page__notice auth-page__notice--warn">
         上次未通过的原因：{{ rejectReason }}
       </div>
 
-      <Form :class="{ 'auth-form--locked': mode === 'guest' && !wechatTicket }" @submit="submit">
-        <h2 v-if="mode === 'guest'" class="auth-step__title auth-step__title--form">第二步 · 填写资料</h2>
+      <Form @submit="submit">
         <CellGroup inset title="校友信息">
           <Field v-model="form.realName" name="realName" label="姓名" placeholder="真实姓名" maxlength="20" required
             :rules="[{ validator: checkRealName }]" />
@@ -198,7 +177,7 @@ onMounted(async () => {
             <Field v-model="form.confirm" name="confirm" type="password" label="确认密码" placeholder="再输入一次"
               maxlength="64" autocomplete="new-password" required
               :rules="[{ validator: (v: string) => v === form.password || '两次输入的密码不一致' }]" />
-            <Field v-model="form.captchaCode" name="captchaCode" label="验证码" placeholder="右侧字符" maxlength="8"
+            <Field v-model="captchaCode" name="captchaCode" label="验证码" placeholder="右侧字符" maxlength="8"
               autocomplete="off" required :rules="[{ required: true, message: '请输入验证码' }]">
               <template #button>
                 <CaptchaImage ref="captchaRef" @change="(id) => (captchaId = id)" />
@@ -207,14 +186,14 @@ onMounted(async () => {
           </CellGroup>
           <div class="auth-page__agree">
             <Checkbox v-model="form.privacyAgreed" shape="square" icon-size="18px">
-              我已阅读并同意<RouterLink to="/privacy" @click.stop>隐私政策</RouterLink>，同意网站保存我的微信标识和以上资料用于校友认证与联络。
+              我已阅读并同意<RouterLink to="/privacy" @click.stop>隐私政策</RouterLink>，同意网站保存以上资料用于校友认证与联络。
             </Checkbox>
           </div>
         </template>
 
         <p v-if="error" class="auth-page__error" role="alert">{{ error }}</p>
         <div class="auth-page__actions">
-          <Button block type="primary" native-type="submit" :loading="submitting" :disabled="mode === 'guest' && !wechatTicket">
+          <Button block type="primary" native-type="submit" :loading="submitting">
             {{ mode === 'resubmit' ? '重新提交' : '提交申请' }}
           </Button>
         </div>

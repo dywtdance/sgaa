@@ -67,6 +67,14 @@ $env:SGAA_INIT_ADMIN_USERNAME="<登录名>"; $env:SGAA_INIT_ADMIN_PASSWORD="<初
 
 账号建好后这两个变量就不再起作用，可以关掉窗口重新开一个。
 
+#### Windows 下中文乱码
+
+项目里的源码、SQL、配置、日志、数据库连接一律是 UTF-8。Windows 中文系统的控制台默认是 GBK（简体）或 Big5（繁体），两边不一致就会乱码，Big5 还会把简体字变成 `?`。`mvn` 与测试进程的输出已经在 `server/.mvn/jvm.config` 和 `server/pom.xml` 里固定为 UTF-8，本机还需要：
+
+* IDEA：Settings → Editor → File Encodings 里 Global Encoding、Project Encoding、Properties Files 都选 UTF-8；Settings → Editor → General → Console 的 Default Encoding 选 UTF-8；运行后端的 Run Configuration 在 VM options 里加 `-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8`。
+* PowerShell / cmd 窗口里跑 `mvn` 前先执行 `chcp 65001`，把窗口切到 UTF-8。
+* Navicat 里表注释、中文数据显示成方块或问号：编辑连接 → 高级，取消勾选“使用 MySQL 字符集”，编码选“65001 (UTF-8)”，关闭连接后重新打开。数据库里存的本身是对的，可以在服务器上执行 `docker exec -it sgaa-mysql mysql -usgaa_dev -p --default-character-set=utf8mb4 sgaa_dev -e "SELECT name FROM sys_role"` 核对。
+
 ### 2. 会员网站
 
 ```bash
@@ -99,7 +107,7 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` | MySQL 连接；dev 默认连 `sgaa_dev` |
 | `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE` | Redis 连接；dev 默认 1 号库，测试站点和正式环境用 0 号库 |
 | `SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET` | 前台、后台的 access JWT 签名密钥，各至少 32 字节随机串（`openssl rand -base64 48`），两者不能相同，测试与正式环境也不同。本机开发可以不设，启动时临时生成并告警；正式环境不设无法启动 |
-| `SGAA_WECHAT_SIMULATE` | 仅本机开发：设为 `true` 时可在认证申请页用“关联微信”按钮模拟扫码，在微信测试号接通前走通申请流程。测试服务器对外开放时不要打开 |
+| `SGAA_WECHAT_SIMULATE` | 仅本机开发：设为 `true` 时开放 `/api/dev/wechat-ticket`，模拟扫码拿到一个虚构的微信身份，在微信测试号接通前联调“关联微信”。认证申请不需要它。测试服务器对外开放时不要打开 |
 | `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` | 首个超级管理员，只在还没有任何后台账号时生效。登录名 4–32 位、字母开头；密码 8–64 位、含字母和数字 |
 | `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
