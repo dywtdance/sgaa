@@ -1,6 +1,8 @@
 package org.sgaa.system.controller;
 
 import org.sgaa.auth.TokenRealm;
+import org.sgaa.auth.captcha.CaptchaCheckRequest;
+import org.sgaa.auth.captcha.CaptchaPass;
 import org.sgaa.auth.captcha.CaptchaResponse;
 import org.sgaa.auth.captcha.CaptchaService;
 import org.sgaa.auth.dto.ChangePasswordRequest;
@@ -32,7 +34,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 后台登录态接口（/api/admin/auth）。captcha、login、refresh、logout 不需要 access token（config.SecurityConfig），
+ * 后台登录态接口（/api/admin/auth）。captcha、captcha/check、login、refresh、logout 不需要 access token（config.SecurityConfig），
  * me、password 需要；改密前也能访问 me、password、logout。
  */
 @RestController
@@ -51,6 +53,16 @@ public class AdminAuthController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.ok(captchaService.create(ClientInfo.of(request).ip())));
+    }
+
+    /** 提交拼图滑块的拖动结果，通过后拿到一次性凭证，随登录一起提交。 */
+    @PostMapping("/captcha/check")
+    public ResponseEntity<ApiResponse<CaptchaPass>> checkCaptcha(@Valid @RequestBody CaptchaCheckRequest body,
+            HttpServletRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.ok(captchaService.check(body.captchaId(), body.x(), body.track(),
+                        ClientInfo.of(request).ip())));
     }
 
     @PostMapping("/login")

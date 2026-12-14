@@ -13,12 +13,14 @@ public final class MemberAuthDto {
     private MemberAuthDto() {
     }
 
-    /** @param account 登录名，或验证过的邮箱 */
+    /**
+     * @param account      登录名，或验证过的邮箱
+     * @param captchaToken 拼图滑块通过后的一次性凭证（auth.captcha.CaptchaService）
+     */
     public record LoginRequest(
             @NotBlank(message = "请输入登录名或邮箱") @Size(max = 128, message = "账号或密码错误") String account,
             @NotBlank(message = "请输入密码") @Size(max = 64, message = "账号或密码错误") String password,
-            @NotBlank(message = "请刷新验证码") String captchaId,
-            @NotBlank(message = "请输入验证码") @Size(max = 8, message = "验证码错误或已过期") String captchaCode) {
+            @NotBlank(message = "请先完成安全验证") String captchaToken) {
 
         @Override
         public String toString() {
@@ -37,10 +39,34 @@ public final class MemberAuthDto {
     }
 
     /**
-     * 首次提交认证申请（游客）。
+     * 获取邮箱验证码（member.emailcode.EmailCodeService）。要先过拼图滑块。
+     *
+     * @param captchaToken 拼图滑块通过后的一次性凭证
+     */
+    public record EmailCodeRequest(
+            @NotBlank(message = "请填写邮箱") String email,
+            @NotBlank(message = "请先完成安全验证") String captchaToken) {
+
+        @Override
+        public String toString() {
+            return "EmailCodeRequest[]";
+        }
+    }
+
+    /**
+     * @param cooldown  多少秒后才能再次获取
+     * @param expiresIn 验证码有效秒数
+     */
+    public record EmailCodeSent(long cooldown, long expiresIn) {
+    }
+
+    /**
+     * 首次提交认证申请（游客）。邮箱必填并用验证码验证，手机号选填（docs/database.md 第 7 节 2026-12-14）。
+     * 不再要安全验证：获取邮箱验证码时已经过了一次拼图滑块，提交时又必须带上邮箱验证码。
      *
      * @param wechatTicket 可选。已拿到微信身份时的一次性凭据（wechat.service.WechatTicketService），传了就随申请一起绑定微信；
      *                     不传则只建网站账号，之后再在“我的”里关联微信。微信绑定不是申请的前提。
+     * @param emailCode    邮箱收到的 6 位验证码
      */
     public record ApplyRequest(
             String wechatTicket,
@@ -51,12 +77,11 @@ public final class MemberAuthDto {
             @NotBlank(message = "请填写院系专业") String major,
             String studentNo,
             String phone,
-            String email,
+            @NotBlank(message = "请填写邮箱") String email,
+            @NotBlank(message = "请输入邮箱验证码") String emailCode,
             String recommender,
             String applyNote,
-            @AssertTrue(message = "请阅读并同意隐私政策") boolean privacyAgreed,
-            @NotBlank(message = "请刷新验证码") String captchaId,
-            @NotBlank(message = "请输入验证码") String captchaCode) {
+            @AssertTrue(message = "请阅读并同意隐私政策") boolean privacyAgreed) {
 
         @Override
         public String toString() {
@@ -64,20 +89,35 @@ public final class MemberAuthDto {
         }
     }
 
-    /** 被驳回后修改资料重新提交（登录名、密码不在这里改）。 */
+    /**
+     * 被驳回后修改资料重新提交（登录名、密码不在这里改）。
+     *
+     * @param emailCode 邮箱改了、或原来的邮箱还没验证过时必填；邮箱没改且已验证时不需要
+     */
     public record ResubmitRequest(
             @NotBlank(message = "请填写姓名") String realName,
             @NotNull(message = "请填写毕业年份") Integer gradYear,
             @NotBlank(message = "请填写院系专业") String major,
             String studentNo,
             String phone,
-            String email,
+            @NotBlank(message = "请填写邮箱") String email,
+            String emailCode,
             String recommender,
             String applyNote) {
+
+        @Override
+        public String toString() {
+            return "ResubmitRequest[]";
+        }
     }
 
-    /** 我的认证申请：重新提交时回填表单。 */
+    /**
+     * 我的认证申请：重新提交时回填表单。
+     *
+     * @param emailVerified 当前邮箱已验证；重新提交时邮箱不改就不用再收验证码
+     */
     public record Application(String realName, int gradYear, String major, String studentNo, String phone, String email,
-            String recommender, String applyNote, String status, String rejectReason, LocalDateTime submittedAt) {
+            boolean emailVerified, String recommender, String applyNote, String status, String rejectReason,
+            LocalDateTime submittedAt) {
     }
 }

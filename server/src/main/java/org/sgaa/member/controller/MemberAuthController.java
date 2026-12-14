@@ -1,6 +1,8 @@
 package org.sgaa.member.controller;
 
 import org.sgaa.auth.TokenRealm;
+import org.sgaa.auth.captcha.CaptchaCheckRequest;
+import org.sgaa.auth.captcha.CaptchaPass;
 import org.sgaa.auth.captcha.CaptchaResponse;
 import org.sgaa.auth.captcha.CaptchaService;
 import org.sgaa.auth.dto.ChangePasswordRequest;
@@ -13,6 +15,8 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.web.ClientInfo;
 import org.sgaa.member.dto.MemberAuthDto;
+import org.sgaa.member.emailcode.EmailCodePurpose;
+import org.sgaa.member.emailcode.EmailCodeService;
 import org.sgaa.member.security.MemberPrincipal;
 import org.sgaa.member.service.MemberApplicationService;
 import org.sgaa.member.service.MemberAuthService;
@@ -32,7 +36,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 前台登录态与认证申请（/api/auth）。captcha、login、refresh、logout、apply 不需要登录（config.SecurityConfig），
+ * 前台登录态与认证申请（/api/auth）。captcha、captcha/check、email-code、login、refresh、logout、apply 不需要登录（config.SecurityConfig），
  * me、password 需要；临时密码改密前也能访问 me、password、logout。
  */
 @RestController
@@ -45,6 +49,7 @@ public class MemberAuthController {
     private final MemberAuthService authService;
     private final MemberApplicationService applicationService;
     private final CaptchaService captchaService;
+    private final EmailCodeService emailCodeService;
     private final RefreshCookies cookies;
 
     @GetMapping("/captcha")
@@ -52,6 +57,28 @@ public class MemberAuthController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.ok(captchaService.create(ClientInfo.of(request).ip())));
+    }
+
+    /** 提交拼图滑块的拖动结果，通过后拿到一次性凭证，随登录或获取邮箱验证码一起提交。 */
+    @PostMapping("/captcha/check")
+    public ResponseEntity<ApiResponse<CaptchaPass>> checkCaptcha(@Valid @RequestBody CaptchaCheckRequest body,
+            HttpServletRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.ok(captchaService.check(body.captchaId(), body.x(), body.track(),
+                        ClientInfo.of(request).ip())));
+    }
+
+    /**
+     * 获取邮箱验证码：申请认证时验证邮箱，被驳回后改了邮箱重新提交时也用它。游客与已登录会员都可调用，要先过拼图滑块。
+     */
+    @PostMapping("/email-code")
+    public ResponseEntity<ApiResponse<MemberAuthDto.EmailCodeSent>> emailCode(
+            @Valid @RequestBody MemberAuthDto.EmailCodeRequest body, @AuthenticationPrincipal MemberPrincipal principal,
+            HttpServletRequest request) {
+        MemberAuthDto.EmailCodeSent sent = emailCodeService.send(EmailCodePurpose.BIND, body.email(), body.captchaToken(),
+                ClientInfo.of(request).ip(), principal == null ? null : principal.id());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(sent));
     }
 
     @PostMapping("/login")

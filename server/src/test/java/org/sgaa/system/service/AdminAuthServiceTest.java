@@ -77,7 +77,7 @@ class AdminAuthServiceTest {
         assertEquals("refresh-raw", tokens.refreshToken());
         assertEquals(Optional.of(3L), jwtTokenService.verify(TokenRealm.ADMIN, tokens.accessToken().value()));
         assertFalse(tokens.mustChangePassword());
-        verify(captchaService).verify("c".repeat(32), "A7K2");
+        verify(captchaService).verify("c".repeat(32));
         verify(counter).reset("sgaa:login-fail:admin:user:admin");
         verify(userMapper).update(isNull(), any());
         verify(operationLog).record(eq(3L), eq("auth"), eq("login"), isNull(), isNull(), isNull(), eq(CLIENT));
@@ -103,13 +103,13 @@ class AdminAuthServiceTest {
         when(counter.get("sgaa:login-fail:admin:user:admin")).thenReturn(5L);
         BizException e = assertThrows(BizException.class, () -> service.login(login(PASSWORD), CLIENT));
         assertEquals(ErrorCode.TOO_MANY_REQUESTS, e.getErrorCode());
-        verify(captchaService, never()).verify(any(), any());
+        verify(captchaService, never()).verify(any());
         verify(userMapper, never()).selectOne(any());
     }
 
     @Test
     void wrongCaptchaStopsBeforePasswordCheck() {
-        doThrow(new BizException(ErrorCode.CAPTCHA_INVALID)).when(captchaService).verify(any(), any());
+        doThrow(new BizException(ErrorCode.CAPTCHA_INVALID)).when(captchaService).verify(any());
         BizException e = assertThrows(BizException.class, () -> service.login(login(PASSWORD), CLIENT));
         assertEquals(ErrorCode.CAPTCHA_INVALID, e.getErrorCode());
         verify(userMapper, never()).selectOne(any());
@@ -186,7 +186,7 @@ class AdminAuthServiceTest {
     }
 
     private static AdminLoginRequest login(String password) {
-        return new AdminLoginRequest(" admin ", password, "c".repeat(32), "A7K2");
+        return new AdminLoginRequest(" admin ", password, "c".repeat(32));
     }
 
     private static SysUser user(String status, boolean mustChange, LocalDateTime tempExpires) {

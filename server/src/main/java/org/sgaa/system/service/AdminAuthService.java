@@ -63,7 +63,7 @@ public class AdminAuthService {
     public AuthTokens login(AdminLoginRequest request, ClientInfo client) {
         String username = request.username().trim();
         attemptGuard.checkAllowed(REALM, username, client.ip());
-        captchaService.verify(request.captchaId(), request.captchaCode());
+        captchaService.verify(request.captchaToken());
 
         SysUser user = userMapper.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
         boolean matched = passwordEncoder.matches(request.password(), user == null ? dummyHash() : user.getPasswordHash());

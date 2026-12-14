@@ -82,9 +82,6 @@ public final class MemberProfileRules {
         if (contact != null) {
             return contact;
         }
-        if (TextRules.length(TextRules.trim(email)) > 128) {
-            return "邮箱最多 128 个字符";
-        }
         if (TextRules.length(TextRules.trim(recommender)) > RECOMMENDER_MAX) {
             return "推荐人最多 " + RECOMMENDER_MAX + " 个字";
         }
@@ -94,21 +91,34 @@ public final class MemberProfileRules {
         return null;
     }
 
+    public static final int EMAIL_MAX = 128;
+
     /**
-     * 联系方式：手机号与邮箱至少填一个；填了的必须格式正确。
+     * 联系方式（docs/database.md 第 7 节 2026-12-14）：邮箱必填，并且要用验证码验证（验证在 member.emailcode）；
+     * 手机号选填，只作联系方式、不验证，填了的必须格式正确。按表单顺序先查邮箱。
      *
      * @return 不通过时的提示文字；通过时返回 null
      */
     public static String checkContact(String phone, String email) {
-        boolean hasPhone = !TextRules.isBlank(phone);
-        boolean hasEmail = !TextRules.isBlank(email);
-        if (!hasPhone && !hasEmail) {
-            return "手机号和邮箱至少填写一项";
+        String emailError = checkEmail(email);
+        if (emailError != null) {
+            return emailError;
         }
-        if (hasPhone && !isMainlandPhone(phone)) {
+        if (!TextRules.isBlank(phone) && !isMainlandPhone(phone)) {
             return "请输入 11 位中国大陆手机号";
         }
-        if (hasEmail && !isEmail(email)) {
+        return null;
+    }
+
+    /** 邮箱：必填、格式正确、不超过 128 个字符（与 member.email 列宽一致）。 */
+    public static String checkEmail(String email) {
+        if (TextRules.isBlank(email)) {
+            return "请填写邮箱";
+        }
+        if (TextRules.length(TextRules.trim(email)) > EMAIL_MAX) {
+            return "邮箱最多 " + EMAIL_MAX + " 个字符";
+        }
+        if (!isEmail(email)) {
             return "请输入有效的邮箱地址";
         }
         return null;

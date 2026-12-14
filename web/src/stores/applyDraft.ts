@@ -1,6 +1,6 @@
 // 认证申请表单的草稿：在站内跳转（看隐私政策、去登录页）再回来时，已填的内容还在。
 // 只存在内存里，不写 localStorage / sessionStorage：刷新页面、关闭标签页即清空；提交成功、登录或退出时也清空（App.vue）。
-// 验证码不保存（一次性，回来后重新获取）。
+// 邮箱验证码也保存：10 分钟内有效，去看隐私政策再回来还能接着用。
 import { defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
 
@@ -12,6 +12,7 @@ export function emptyApplyForm() {
     studentNo: '',
     phone: '',
     email: '',
+    emailCode: '',
     recommender: '',
     applyNote: '',
     username: '',

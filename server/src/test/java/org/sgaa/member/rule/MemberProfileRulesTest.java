@@ -85,12 +85,22 @@ class MemberProfileRulesTest {
     }
 
     @Test
-    void contactNeedsPhoneOrEmail() {
-        assertEquals("手机号和邮箱至少填写一项", MemberProfileRules.checkContact(null, " "));
-        assertNull(MemberProfileRules.checkContact("13800138000", null));
+    void emailIsRequiredAndPhoneIsOptional() {
+        assertEquals("请填写邮箱", MemberProfileRules.checkContact("13800138000", " "));
+        assertEquals("请填写邮箱", MemberProfileRules.checkContact(null, null));
         assertNull(MemberProfileRules.checkContact(null, "a@b.cn"));
+        assertNull(MemberProfileRules.checkContact(" ", "a@b.cn"));
         assertNull(MemberProfileRules.checkContact("13800138000", "a@b.cn"));
         assertEquals("请输入 11 位中国大陆手机号", MemberProfileRules.checkContact("123", "a@b.cn"));
         assertEquals("请输入有效的邮箱地址", MemberProfileRules.checkContact("13800138000", "ab.cn"));
+        assertEquals("请输入有效的邮箱地址", MemberProfileRules.checkContact("123", "ab.cn"), "先查邮箱");
+    }
+
+    @Test
+    void emailLength() {
+        String local = "a".repeat(120);
+        assertNull(MemberProfileRules.checkEmail(local + "@b.cn"), "125 个字符");
+        assertNull(MemberProfileRules.checkEmail(" " + "a".repeat(123) + "@b.cn "), "128 个字符，首尾空白不算");
+        assertEquals("邮箱最多 128 个字符", MemberProfileRules.checkEmail("a".repeat(124) + "@b.cn"));
     }
 }

@@ -1,13 +1,6 @@
 // 后台登录态接口（server：system.controller.AdminAuthController）。
 import { http } from './http'
 
-export interface Captcha {
-  captchaId: string
-  /** SVG 的 data URL，直接放进 img 的 src */
-  image: string
-  expiresIn: number
-}
-
 export interface TokenResponse {
   accessToken: string
   expiresIn: number
@@ -17,8 +10,8 @@ export interface TokenResponse {
 export interface LoginForm {
   username: string
   password: string
-  captchaId: string
-  captchaCode: string
+  /** 拼图滑块通过后的一次性凭证（components/SliderCaptcha.vue） */
+  captchaToken: string
 }
 
 export interface ChangePasswordForm {
@@ -50,7 +43,6 @@ export interface AdminMe {
 }
 
 export const authApi = {
-  captcha: () => http.get<Captcha>('/admin/auth/captcha'),
   login: (form: LoginForm) => http.post<TokenResponse>('/admin/auth/login', form),
   logout: () => http.post<void>('/admin/auth/logout'),
   me: () => http.get<AdminMe>('/admin/auth/me'),

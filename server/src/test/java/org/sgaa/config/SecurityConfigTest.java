@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.sgaa.auth.AuthProperties;
 import org.sgaa.auth.TokenRealm;
+import org.sgaa.auth.captcha.CaptchaPass;
 import org.sgaa.auth.captcha.CaptchaResponse;
 import org.sgaa.auth.captcha.CaptchaService;
 import org.sgaa.auth.security.SecurityErrorWriter;
@@ -180,11 +182,19 @@ class SecurityConfigTest {
 
     @Test
     void loginRelatedEndpointsArePublic() throws Exception {
-        when(captchaService.create(anyString())).thenReturn(new CaptchaResponse("c".repeat(32), "data:image/svg+xml;base64,", 300));
+        when(captchaService.create(anyString())).thenReturn(new CaptchaResponse("c".repeat(32), "data:image/jpeg;base64,",
+                "data:image/png;base64,", 320, 160, 56, 40, 120));
         mvc.perform(api(get("/api/admin/auth/captcha")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.expiresIn").value(300))
+                .andExpect(jsonPath("$.data.expiresIn").value(120))
+                .andExpect(jsonPath("$.data.pieceY").value(40))
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
+        when(captchaService.check(eq("c".repeat(32)), eq(120), any(), anyString()))
+                .thenReturn(new CaptchaPass("d".repeat(32), 120));
+        mvc.perform(api(post("/api/admin/auth/captcha/check")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"captchaId\":\"" + "c".repeat(32) + "\",\"x\":120,\"track\":[[0,0],[200,60],[420,120]]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.captchaToken").value("d".repeat(32)));
     }
 
     @Test
@@ -280,7 +290,7 @@ class SecurityConfigTest {
     void loginValidatesInput() throws Exception {
         mvc.perform(ajax(post("/api/admin/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"\",\"password\":\"x\",\"captchaId\":\"c\",\"captchaCode\":\"A\"}"))
+                        .content("{\"username\":\"\",\"password\":\"x\",\"captchaToken\":\"c\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("请输入登录名"));
     }

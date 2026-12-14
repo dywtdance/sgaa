@@ -85,6 +85,8 @@
 | `web/src` App.vue、我的 | 修改 | 进入“我的”和收到新通知时重新读取账号信息：审核通过后前台仍显示“审核中” | 已完成 |
 | `server/` member（申请可不带微信）；`web/src` 认证申请页、申请草稿；`README.md` 环境变量；`docs/database.md` 4.1、第 7 节 | 修改 | 关联微信改为可选：申请认证不再需要微信，微信作为登录旁路与推送渠道（用户 2026-12-14 确认） | 已完成 |
 | `server/` notify（收件箱、临时密码通知）、member（重置密码）、config.SecurityConfig；`web/src` 我的通知、一级页面顶栏；`admin/src` 通知铃铛、会员重置密码；`AGENTS.md` 第 3 节第 3 条；`docs/database.md` 4.6、第 7 节 | 新建 / 修改 | M1-6 站内通知收件箱（会员与后台）、后台重置会员密码 | 已完成 |
+| `server/` auth（邮箱验证码）、notify（发信）、member（申请与重新提交）、config.SecurityConfig、`pom.xml`、`application*.yml`；`web/src` 认证申请页；`README.md` 环境变量；`docs/database.md` 4.1、4.6、第 7 节 | 新建 / 修改 | 申请认证时邮箱必填并验证（6 位验证码，SMTP 发信），手机号选填（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
+| `server/` auth.captcha、auth.rule、member 与 system 的登录接口、config.SecurityConfig；`web/src`、`admin/src` 登录页与验证码组件、认证申请页；`docs/database.md` 第 1、7 节 | 新建 / 修改 / 删除 | 字符验证码换成弹窗拼图滑块：获取邮箱验证码、前台与后台登录统一使用（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
 
 ### 0.5 写文档的约定
 

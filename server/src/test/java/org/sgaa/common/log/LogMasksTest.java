@@ -23,6 +23,14 @@ class LogMasksTest {
     }
 
     @Test
+    void emailsInText() {
+        assertEquals("550 Invalid Addresses: <z***@alumni.example>, l***@b.cn",
+                LogMasks.emailsIn("550 Invalid Addresses: <zhangmy@alumni.example>, li@b.cn"));
+        assertEquals("535 Login fail", LogMasks.emailsIn("535 Login fail"));
+        assertEquals("", LogMasks.emailsIn(null));
+    }
+
+    @Test
     void identifier() {
         assertEquals("oX7a****9KqZ", LogMasks.id("oX7aBcDeFgHiJkLmNoPq9KqZ"));
         assertEquals("****", LogMasks.id("short"));

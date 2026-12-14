@@ -93,6 +93,12 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- 邮件：邮箱验证码经 SMTP 发出（notify.service.MailService）；开发测试期用个人邮箱的授权码，上线前换单位邮箱或腾讯云邮件推送 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- 富文本白名单清洗（sanitize） -->
         <dependency>
             <groupId>org.jsoup</groupId>

@@ -42,7 +42,8 @@ public class SecurityConfig {
 
     /** 后台不需要登录的接口。 */
     static final String[] ADMIN_PUBLIC = {
-        "/admin/auth/captcha", "/admin/auth/login", "/admin/auth/refresh", "/admin/auth/logout"};
+        "/admin/auth/captcha", "/admin/auth/captcha/check", "/admin/auth/login", "/admin/auth/refresh",
+        "/admin/auth/logout"};
 
     /** 后台账号在修改初始密码或临时密码之前，只能访问这些接口。 */
     static final Set<String> ADMIN_ALLOWED_BEFORE_PASSWORD_CHANGE = Set.of(
@@ -52,7 +53,7 @@ public class SecurityConfig {
     static final String[] MEMBER_PUBLIC = {
         "/health", "/actuator/health", "/actuator/health/**", "/error",
         "/share/**",
-        "/auth/captcha", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/apply",
+        "/auth/captcha", "/auth/captcha/check", "/auth/email-code", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/apply",
         // 开发联调用的微信扫码模拟，只在 SGAA_WECHAT_SIMULATE=true 时存在（wechat.controller.DevWechatController）
         "/dev/wechat-ticket"};
 

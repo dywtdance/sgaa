@@ -17,6 +17,14 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: false
+  # 邮件（SMTP，邮箱验证码）。服务器与账号在各环境配置里、只从环境变量读取。
+  # 超时设短：发信是在请求里同步做的，SMTP 卡住不能长时间占着请求线程
+  mail:
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
 
 server:
   port: ${SERVER_PORT:8080}
@@ -48,6 +56,10 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # 不让健康检查去连 SMTP：邮箱服务一时不通不代表网站不可用，也免得探活频繁登录邮箱被限制
+    mail:
+      enabled: false
 
 sgaa:
   # 登录态：双令牌（一期计划“选型 · 登录态”，auth.AuthProperties）。access JWT 放请求头；refresh token 放 HttpOnly Cookie，
@@ -75,6 +87,10 @@ sgaa:
   log:
     # 超过此耗时的请求在访问日志里按 WARN 记为“慢请求”
     slow-request-ms: 1000
+  # 发件人（notify.service.MailService）。地址默认等于 SMTP 登录账号：QQ、163 等个人邮箱要求两者一致
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    from-name: ${MAIL_FROM_NAME:SGAA 校友会}
 
 # 日志（AGENTS.md 第 6 节）。每行带请求追踪号 traceId 和当前用户 user（common.log.LogContext）。
 # 只有设置了 logging.file.name（正式环境，或部署时设置 LOGGING_FILE_NAME）才写文件；

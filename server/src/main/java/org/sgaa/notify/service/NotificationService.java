@@ -16,7 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 站内通知（docs/database.md 4.6）：业务只调用这里发布事件，通知模块写 notification；
- * 微信模板消息、邮件的外发在接通微信（M1-5）和邮件（M3）后由这里一并触发，外发失败不影响站内通知。
+ * 微信模板消息在接通微信（M1-5）后由这里一并触发，外发失败不影响站内通知。邮件目前只发验证码（MailService），
+ * 由 member.emailcode 直接调用，不经过站内通知。
  *
  * <p>受众：member 某个会员；admin 按权限发给后台账号（如新的认证申请发给有 member:audit 的人）；all 全站公告。
  */

@@ -13,6 +13,16 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:1}
+  # 邮件（邮箱验证码）。开发测试期用个人邮箱的 SMTP 授权码（不是邮箱登录密码），只从环境变量读取。
+  # 不配 MAIL_HOST 时后端照常启动，只是发不出验证码：申请页提示“邮件服务未配置”
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": ${MAIL_SSL:true}
 
 sgaa:
   auth:

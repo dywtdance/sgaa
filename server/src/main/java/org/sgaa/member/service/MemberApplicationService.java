@@ -4,9 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 
-import org.sgaa.auth.captcha.CaptchaService;
 import org.sgaa.auth.rule.CredentialRules;
 import org.sgaa.auth.token.AuthTokens;
 import org.sgaa.common.BizException;
@@ -14,12 +12,15 @@ import org.sgaa.common.ErrorCode;
 import org.sgaa.common.text.TextRules;
 import org.sgaa.common.web.ClientInfo;
 import org.sgaa.member.dto.MemberAuthDto;
+import org.sgaa.member.emailcode.EmailCodePurpose;
+import org.sgaa.member.emailcode.EmailCodeService;
 import org.sgaa.member.entity.Member;
 import org.sgaa.member.entity.MemberAuditLog;
 import org.sgaa.member.entity.MemberWechat;
 import org.sgaa.member.mapper.MemberAuditLogMapper;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.mapper.MemberWechatMapper;
+import org.sgaa.member.rule.EmailCodeRules;
 import org.sgaa.member.rule.MemberProfileRules;
 import org.sgaa.member.rule.MemberStatusRules;
 import org.sgaa.member.security.MemberPrincipal;
@@ -44,6 +45,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>网站账号（登录名 + 密码）是会员的身份，申请不需要微信。微信是可选的旁路：绑定后可在微信内免密登录、
  *       接收服务号模板消息。申请时已拿到微信身份凭据的（如在微信内打开网站），随申请一起绑定；一个微信只能绑一个会员；</li>
+ *   <li>邮箱必填，提交时带上邮箱收到的验证码（member.emailcode.EmailCodeService），通过后邮箱即为已验证；
+ *       已验证的邮箱可以登录，所以全站唯一。手机号选填、不验证（docs/database.md 第 7 节 2026-12-14）；</li>
  *   <li>提交后会员为待审核并直接登录，同时给有 member:audit 权限的后台账号发通知；</li>
  *   <li>被驳回后可修改资料重新提交，回到待审核；每次提交都在审核记录里留一份资料快照。</li>
  * </ul>
@@ -58,7 +61,7 @@ public class MemberApplicationService {
     private final MemberMapper memberMapper;
     private final MemberWechatMapper wechatMapper;
     private final MemberAuditLogMapper auditLogMapper;
-    private final CaptchaService captchaService;
+    private final EmailCodeService emailCodes;
     private final WechatTicketService wechatTickets;
     private final PasswordEncoder passwordEncoder;
     private final SiteSettingService siteSettings;
@@ -69,7 +72,6 @@ public class MemberApplicationService {
 
     @Transactional
     public AuthTokens apply(MemberAuthDto.ApplyRequest request, ClientInfo client) {
-        captchaService.verify(request.captchaId(), request.captchaCode());
         String username = TextRules.trim(request.username());
         require(CredentialRules.checkUsername(username));
         require(CredentialRules.checkPassword(request.password(), username));
@@ -83,6 +85,10 @@ public class MemberApplicationService {
         if (memberMapper.exists(new LambdaQueryWrapper<Member>().eq(Member::getUsername, username))) {
             throw BizException.conflict("登录名已被使用，换一个吧");
         }
+        // 邮箱验证码：核对通过才查邮箱是否被占用，只有邮箱的主人才能知道它注册过没有；验证码等账号建好才作废
+        String email = TextRules.trim(request.email());
+        emailCodes.verify(EmailCodePurpose.BIND, email, request.emailCode());
+        checkEmailFree(email, null);
         // 微信可选；带了凭据就最后才作废：前面的格式问题改完还能接着用同一张凭据提交
         WechatIdentity wechat = null;
         String ticket = TextRules.trim(request.wechatTicket());
@@ -105,6 +111,7 @@ public class MemberApplicationService {
         member.setPrivacyAgreedAt(now);
         applyProfile(member, request.realName(), request.gradYear(), request.major(), request.studentNo(),
                 request.phone(), request.email(), request.recommender(), request.applyNote());
+        member.setEmailVerifiedAt(now);
         memberMapper.insert(member);
 
         if (wechat != null) {
@@ -120,6 +127,7 @@ public class MemberApplicationService {
 
         audit(member, "submit", null, MemberStatusRules.PENDING);
         notifyAdmins(member);
+        emailCodes.consume(EmailCodePurpose.BIND, email);
         log.info("收到认证申请 memberId={} gradYear={} wechat={}", member.getId(), member.getGradYear(), wechat != null);
         return authService.issue(member.getId(), false, client);
     }
@@ -130,11 +138,14 @@ public class MemberApplicationService {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
         return new MemberAuthDto.Application(m.getRealName(), m.getGradYear(), m.getMajor(), m.getStudentNo(),
-                m.getPhone(), m.getEmail(), m.getRecommender(), m.getApplyNote(), m.getStatus(), m.getRejectReason(),
-                m.getSubmittedAt());
+                m.getPhone(), m.getEmail(), m.getEmailVerifiedAt() != null, m.getRecommender(), m.getApplyNote(),
+                m.getStatus(), m.getRejectReason(), m.getSubmittedAt());
     }
 
-    /** 被驳回后修改资料重新提交。改了邮箱则需要重新验证。 */
+    /**
+     * 被驳回后修改资料重新提交。邮箱没改且已验证过的，不用再收验证码；改了邮箱、或原邮箱还没验证过（邮箱验证上线前的申请），
+     * 要带上新邮箱的验证码。
+     */
     @Transactional
     public void resubmit(MemberPrincipal principal, MemberAuthDto.ResubmitRequest request) {
         Member member = memberMapper.selectById(principal.id());
@@ -145,11 +156,16 @@ public class MemberApplicationService {
         require(MemberProfileRules.checkApplication(request.realName(), request.gradYear(), request.major(),
                 request.studentNo(), request.phone(), request.email(), request.recommender(), request.applyNote(),
                 now.getYear()));
-        String oldEmail = member.getEmail();
+        String email = TextRules.trim(request.email());
+        boolean keepVerified = member.getEmailVerifiedAt() != null && EmailCodeRules.sameEmail(member.getEmail(), email);
+        if (!keepVerified) {
+            emailCodes.verify(EmailCodePurpose.BIND, email, request.emailCode());
+            checkEmailFree(email, member.getId());
+        }
+        LocalDateTime emailVerifiedAt = keepVerified ? member.getEmailVerifiedAt() : now;
         String from = member.getStatus();
         applyProfile(member, request.realName(), request.gradYear(), request.major(), request.studentNo(),
                 request.phone(), request.email(), request.recommender(), request.applyNote());
-        boolean emailChanged = !Objects.equals(oldEmail, member.getEmail());
         memberMapper.update(null, new LambdaUpdateWrapper<Member>()
                 .set(Member::getRealName, member.getRealName())
                 .set(Member::getGradYear, member.getGradYear())
@@ -157,7 +173,7 @@ public class MemberApplicationService {
                 .set(Member::getStudentNo, member.getStudentNo())
                 .set(Member::getPhone, member.getPhone())
                 .set(Member::getEmail, member.getEmail())
-                .set(emailChanged, Member::getEmailVerifiedAt, null)
+                .set(Member::getEmailVerifiedAt, emailVerifiedAt)
                 .set(Member::getRecommender, member.getRecommender())
                 .set(Member::getApplyNote, member.getApplyNote())
                 .set(Member::getStatus, MemberStatusRules.PENDING)
@@ -169,7 +185,28 @@ public class MemberApplicationService {
         member.setStatus(MemberStatusRules.PENDING);
         audit(member, "resubmit", from, MemberStatusRules.PENDING);
         notifyAdmins(member);
+        if (!keepVerified) {
+            emailCodes.consume(EmailCodePurpose.BIND, email);
+        }
         log.info("会员重新提交认证申请 memberId={}", member.getId());
+    }
+
+    /**
+     * 已验证的邮箱全站唯一（member.email_verified_key 唯一索引），也是登录账号。申请时被占用就提示去登录：
+     * 走到这里时已经核对过验证码，看到这句话的只会是邮箱的主人。
+     *
+     * @param selfId 重新提交时为本人 id，自己的邮箱不算被占用
+     */
+    private void checkEmailFree(String email, Long selfId) {
+        boolean taken = memberMapper.exists(new LambdaQueryWrapper<Member>()
+                .eq(Member::getEmail, email)
+                .isNotNull(Member::getEmailVerifiedAt)
+                .ne(selfId != null, Member::getId, selfId));
+        if (taken) {
+            throw BizException.conflict(selfId == null
+                    ? "这个邮箱已经注册过账号，可以用它直接登录；忘记密码请联系秘书处"
+                    : "这个邮箱已被其他账号使用，请换一个邮箱");
+        }
     }
 
     private void applyProfile(Member m, String realName, Integer gradYear, String major, String studentNo, String phone,

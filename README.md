@@ -36,7 +36,7 @@ Nginx 按路径路由，配置见 [`deploy/nginx/sgaa.conf`](deploy/nginx/sgaa.c
 * **refresh token**：放在 `HttpOnly + SameSite=Strict` 的 Cookie 里（正式环境加 `Secure`），每次刷新都换新令牌；库里只存哈希。旧令牌超过 30 秒后再被使用，判定为被盗，该账号所有设备都要重新登录（30 秒内的重复使用是同一浏览器多个标签页同时刷新，不算）。
 * **前台与后台完全分开**：不同的签名密钥、不同的 Cookie（`sgaa_rt` 路径 `/api/auth`，`sgaa_admin_rt` 路径 `/api/admin/auth`），令牌不能混用。
 
-前端的处理在 `web/src/api/http.ts` 与 `admin/src/api/http.ts`：收到 401 自动刷新一次再重试。前台、后台和网站同源，Cookie 不需要跨域设置。登录要图形验证码，同一登录名 15 分钟内失败 5 次锁定 15 分钟。
+前端的处理在 `web/src/api/http.ts` 与 `admin/src/api/http.ts`：收到 401 自动刷新一次再重试。前台、后台和网站同源，Cookie 不需要跨域设置。登录前要过拼图滑块安全验证（点“登录”后弹窗，前后台与获取邮箱验证码共用 `components/SliderCaptcha.vue`，后端 `auth.captcha.CaptchaService`），同一登录名 15 分钟内失败 5 次锁定 15 分钟。
 
 **首个后台账号**：库里不预置任何后台账号。第一次启动时设置 `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD`，后端会创建超级管理员，首次登录必须改密；之后这两个变量可以删掉。
 
@@ -66,6 +66,14 @@ $env:SGAA_INIT_ADMIN_USERNAME="<登录名>"; $env:SGAA_INIT_ADMIN_PASSWORD="<初
 ```
 
 账号建好后这两个变量就不再起作用，可以关掉窗口重新开一个。
+
+认证申请要验证邮箱，本机联调申请流程时还要配好发信邮箱（开发测试期用个人邮箱的 SMTP 授权码，变量见下文“配置与环境”）。以 QQ 邮箱为例，先在 QQ 邮箱网页版“设置 → 账号”里开启 SMTP 服务、生成授权码：
+
+```powershell
+$env:MAIL_HOST="smtp.qq.com"; $env:MAIL_USERNAME="<你的QQ邮箱>"; $env:MAIL_PASSWORD="<授权码>"
+```
+
+163 邮箱把 `MAIL_HOST` 换成 `smtp.163.com`，授权码在“设置 → POP3/SMTP/IMAP”里生成。不配这几个变量后端照常启动，只是申请页获取验证码时会提示“邮件服务未配置”。
 
 #### Windows 下中文乱码
 
@@ -109,6 +117,9 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET` | 前台、后台的 access JWT 签名密钥，各至少 32 字节随机串（`openssl rand -base64 48`），两者不能相同，测试与正式环境也不同。本机开发可以不设，启动时临时生成并告警；正式环境不设无法启动 |
 | `SGAA_WECHAT_SIMULATE` | 仅本机开发：设为 `true` 时开放 `/api/dev/wechat-ticket`，模拟扫码拿到一个虚构的微信身份，在微信测试号接通前联调“关联微信”。认证申请不需要它。测试服务器对外开放时不要打开 |
 | `SGAA_INIT_ADMIN_USERNAME`、`SGAA_INIT_ADMIN_PASSWORD` | 首个超级管理员，只在还没有任何后台账号时生效。登录名 4–32 位、字母开头；密码 8–64 位、含字母和数字 |
+| `MAIL_HOST`、`MAIL_PORT`、`MAIL_SSL` | 发信用的 SMTP 服务器（邮箱验证码）。端口默认 465、默认走 SSL（QQ、163、腾讯云邮件推送都是这样）。开发测试期用个人邮箱，上线前换单位邮箱或腾讯云邮件推送；正式环境不设 `MAIL_HOST` 无法启动 |
+| `MAIL_USERNAME`、`MAIL_PASSWORD` | SMTP 登录账号与密码。个人邮箱填邮箱地址和**授权码**（不是邮箱登录密码）；授权码等同密码，只放环境变量 |
+| `MAIL_FROM`、`MAIL_FROM_NAME` | 发件地址与发件人显示名，默认取 `MAIL_USERNAME` 和“SGAA 校友会”。个人邮箱要求发件地址与登录账号一致，一般不用设 |
 | `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |

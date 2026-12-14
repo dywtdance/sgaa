@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 前台登录（电脑端账号密码 + 图形验证码）、刷新、退出、改密、当前会员。微信内静默登录、扫码登录在 M1-5 接入。
+ * 前台登录（电脑端账号密码 + 拼图滑块安全验证）、刷新、退出、改密、当前会员。微信内静默登录、扫码登录在 M1-5 接入。
  *
  * <p>账号可以是登录名，也可以是验证过的邮箱（未验证的邮箱不能登录）。
  * 待审核、已驳回、已停用的会员也能登录，前台据此显示状态卡片，互动权限与游客相同（MemberPrincipal）。
@@ -64,7 +64,7 @@ public class MemberAuthService {
     public AuthTokens login(MemberAuthDto.LoginRequest request, ClientInfo client) {
         String account = request.account().trim();
         attemptGuard.checkAllowed(REALM, account, client.ip());
-        captchaService.verify(request.captchaId(), request.captchaCode());
+        captchaService.verify(request.captchaToken());
 
         Member member = findByAccount(account);
         boolean matched = passwordEncoder.matches(request.password(),

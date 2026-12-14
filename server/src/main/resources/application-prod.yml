@@ -11,6 +11,15 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
       database: ${REDIS_DATABASE:0}
+  # 邮件：单位邮箱或腾讯云邮件推送的 SMTP。申请认证离不开邮箱验证码，缺了启动失败
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": ${MAIL_SSL:true}
 
 sgaa:
   auth:

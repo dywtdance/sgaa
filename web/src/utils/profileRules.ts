@@ -29,12 +29,25 @@ export function checkStudentNo(v: string): string | true {
   return !v.trim() || STUDENT_NO.test(v.trim()) ? true : '学号为 1–20 位字母或数字'
 }
 
-/** 手机号与邮箱至少填一个；填了的必须格式正确 */
-export function checkContact(phone: string, email: string): string | true {
-  if (!phone.trim() && !email.trim()) return '手机号和邮箱至少填写一项'
-  if (phone.trim() && !PHONE.test(phone.trim())) return '请输入正确的手机号'
-  if (email.trim() && !EMAIL.test(email.trim())) return '请输入有效的邮箱地址'
-  return true
+/** 邮箱必填，要用验证码验证（docs/database.md 第 7 节 2026-12-14） */
+export function checkEmail(v: string): string | true {
+  if (!v.trim()) return '请填写邮箱'
+  if (len(v) > 128) return '邮箱最多 128 个字符'
+  return EMAIL.test(v.trim()) ? true : '请输入有效的邮箱地址'
+}
+
+/** 手机号选填，只作联系方式；填了的必须格式正确 */
+export function checkPhone(v: string): string | true {
+  return !v.trim() || PHONE.test(v.trim()) ? true : '请输入 11 位中国大陆手机号'
+}
+
+export function checkEmailCode(v: string): string | true {
+  return /^\d{6}$/.test(v.trim()) ? true : '请输入邮箱收到的 6 位验证码'
+}
+
+/** 忽略首尾空白与大小写：Name@Example.com 与 name@example.com 是同一个邮箱（与后端 EmailCodeRules 一致） */
+export function sameEmail(a: string | null | undefined, b: string | null | undefined): boolean {
+  return a != null && b != null && a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
 export function checkUsername(v: string): string | true {
