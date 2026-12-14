@@ -80,7 +80,7 @@ public class MonitorService {
                 disks = disks(si.getOperatingSystem());
                 OperatingSystem os = si.getOperatingSystem();
                 OSProcess self = os.getProcess(os.getProcessId());
-                rss = self == null ? -1 : self.getResidentSetSize();
+                rss = self == null ? -1 : self.getResidentMemory();
             } catch (RuntimeException e) {
                 log.warn("读取服务器信息失败", e);
                 serverError = "读取服务器信息失败：" + e.getClass().getSimpleName();
