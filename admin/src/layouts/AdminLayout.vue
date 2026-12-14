@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowDown, Menu as MenuIcon } from '@element-plus/icons-vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 import SidebarMenu from '@/components/SidebarMenu.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAuthStore } from '@/stores/auth'
@@ -30,6 +31,7 @@ async function onCommand(command: string) {
       </el-button>
       <RouterLink to="/" class="layout__brand">SGAA 管理后台</RouterLink>
       <div class="layout__spacer" />
+      <NotificationBell />
       <el-dropdown trigger="click" @command="onCommand">
         <button type="button" class="layout__user">
           <span class="layout__user-name">{{ auth.me?.realName }}</span>

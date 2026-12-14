@@ -81,7 +81,10 @@
 | `server/` common.html、common.file、common.qr、site.controller；`AGENTS.md` 第 3 节 | 新建 | 富文本清洗、图片地址占位符、文件存储接口与本地实现、分享二维码 | 已完成 |
 | `server/` auth、config.SecurityConfig、system（登录相关）；`AGENTS.md` 第 3 节第 3 条；`README.md` 登录态与环境变量；`docs/database.md` 第 5 节 | 新建 / 修改 | M1 后台登录与令牌：两条过滤链、JWT、refresh token 轮换、图形验证码、登录限流、首个超级管理员 | 已完成 |
 | `admin/src` 登录、改密、框架、系统管理四页；`server/` system（账号、角色、菜单、操作日志）；`docs/database.md` 4.2、4.3、第 7 节 | 新建 / 修改 | M1 后台前端框架与账号、角色、菜单管理；权限改为每次请求现查 | 已完成（前端待 `npm run type-check`） |
-| `server/` member、notify、wechat（凭据）、site.service；`web/src` 登录、认证申请、我的、改密；`admin/src` 会员审核页 | 新建 / 修改 | M1 会员认证申请、审核、停用恢复与前台登录；站内通知写入 | 已完成（前端待 `npm run type-check`；微信扫码在 M1-5 接入） |
+| `server/` member、notify、wechat（凭据）、site.service；`web/src` 登录、认证申请、我的、改密；`admin/src` 会员审核页 | 新建 / 修改 | M1 会员认证申请、审核、停用恢复与前台登录；站内通知写入 | 已完成（微信扫码在 M1-5 接入） |
+| `web/src` App.vue、我的 | 修改 | 进入“我的”和收到新通知时重新读取账号信息：审核通过后前台仍显示“审核中” | 已完成 |
+| `server/` member（申请可不带微信）；`web/src` 认证申请页、申请草稿；`README.md` 环境变量；`docs/database.md` 4.1、第 7 节 | 修改 | 关联微信改为可选：申请认证不再需要微信，微信作为登录旁路与推送渠道（用户 2026-12-14 确认） | 已完成 |
+| `server/` notify（收件箱、临时密码通知）、member（重置密码）、config.SecurityConfig；`web/src` 我的通知、一级页面顶栏；`admin/src` 通知铃铛、会员重置密码；`AGENTS.md` 第 3 节第 3 条；`docs/database.md` 4.6、第 7 节 | 新建 / 修改 | M1-6 站内通知收件箱（会员与后台）、后台重置会员密码 | 已完成 |
 
 ### 0.5 写文档的约定
 
@@ -142,6 +145,7 @@
    * 轮换后 30 秒内旧 refresh token 再次出现，视为同一浏览器多个标签页同时刷新：只发新的 access token，不换 Cookie，也不算重复使用（`auth.rule.RefreshTokenRules`）。
    * 前台与后台的令牌互不通用：签名密钥（`SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET`）、JWT 的 `aud`、Cookie 名称与路径都分开；后台改密、停用账号同样作废该账号全部 refresh token。
    * 每个后台接口（`/api/admin/**`，登录相关的 `/api/admin/auth/**` 除外）都必须在方法上写 `@PreAuthorize("hasAuthority('<权限编码>')")`，`AdminEndpointSecurityTest` 会检查；只登录不校验权限的后台接口不允许出现。前台游客可访问的接口在 `config.SecurityConfig.MEMBER_PUBLIC` 里登记，其余默认要登录。
+   * 例外：`/api/admin/me/**` 只处理当前后台账号自己的数据（如自己的通知），只要求登录；返回的内容必须在服务层按该账号的权限过滤（例如新的认证申请通知只给有 `member:audit` 的人），不得借此路径返回他人数据或执行管理操作。
    * JWT 签名密钥只在环境变量里，测试与正式环境不同。
    * 原有的 XSS 转义与富文本白名单照常执行，作为第二层防护。
 4. **多端响应式适配**：

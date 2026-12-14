@@ -136,6 +136,11 @@ class SecurityConfigTest {
             return ApiResponse.ok(me.id());
         }
 
+        @GetMapping("/me/notifications")
+        ApiResponse<Long> notifications(@AuthenticationPrincipal MemberPrincipal me) {
+            return ApiResponse.ok(me.id());
+        }
+
         @GetMapping("/me/approved")
         @PreAuthorize("hasAuthority('MEMBER_APPROVED')")
         ApiResponse<Void> approvedOnly() {
@@ -305,6 +310,19 @@ class SecurityConfigTest {
         when(memberPrincipals.load(8L)).thenReturn(Optional.of(new MemberPrincipal(8L, "approved", false)));
         mvc.perform(api(get("/api/me/approved")).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void memberWithTempPasswordCanStillReadNotifications() throws Exception {
+        String token = tokens.issue(TokenRealm.MEMBER, 8).value();
+        when(memberPrincipals.load(8L)).thenReturn(Optional.of(new MemberPrincipal(8L, "approved", true)));
+        // 微信内免密登录的会员要从站内信里拿到临时密码，才能去改密
+        mvc.perform(api(get("/api/me/notifications")).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(8));
+        mvc.perform(api(get("/api/me/probe")).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40303));
     }
 
     @Test

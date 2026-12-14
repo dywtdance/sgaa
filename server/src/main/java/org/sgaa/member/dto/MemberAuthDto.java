@@ -39,10 +39,11 @@ public final class MemberAuthDto {
     /**
      * 首次提交认证申请（游客）。
      *
-     * @param wechatTicket 关联微信后拿到的一次性凭据（wechat.service.WechatTicketService），没有则不能提交
+     * @param wechatTicket 可选。已拿到微信身份时的一次性凭据（wechat.service.WechatTicketService），传了就随申请一起绑定微信；
+     *                     不传则只建网站账号，之后再在“我的”里关联微信。微信绑定不是申请的前提。
      */
     public record ApplyRequest(
-            @NotBlank(message = "请先用微信扫码关联") String wechatTicket,
+            String wechatTicket,
             @NotBlank(message = "请填写登录名") String username,
             @NotBlank(message = "请设置登录密码") String password,
             @NotBlank(message = "请填写姓名") String realName,

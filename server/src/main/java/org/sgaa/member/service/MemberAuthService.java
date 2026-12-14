@@ -23,6 +23,7 @@ import org.sgaa.member.entity.MemberWechat;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.mapper.MemberWechatMapper;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.notify.service.NotificationService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,7 @@ public class MemberAuthService {
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
     private final MemberPrincipalService principalService;
+    private final NotificationService notifications;
     private final Clock clock;
 
     private volatile String dummyHash;
@@ -134,6 +136,8 @@ public class MemberAuthService {
                 .set(Member::getUpdateTime, LocalDateTime.now(clock))
                 .eq(Member::getId, member.getId()));
         refreshTokenService.revokeAll(REALM, member.getId(), RefreshTokenService.REASON_PASSWORD_CHANGED);
+        // 管理员重置时发的临时密码站内信，改密后立即失效
+        notifications.expireTempPasswords(member.getId());
         log.info("会员已修改密码 memberId={}", member.getId());
         return issue(member.getId(), false, client);
     }

@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -114,6 +115,18 @@ class MemberApplicationServiceTest {
     }
 
     @Test
+    void applyWithoutWechatCreatesTheAccountOnly() {
+        for (String ticket : new String[] {null, "", "  "}) {
+            service.apply(apply("liming2016", ticket), CLIENT);
+        }
+        verify(memberMapper, times(3)).insert(any(Member.class));
+        verify(tickets, never()).consume(anyString());
+        verify(wechatMapper, never()).insert(any(MemberWechat.class));
+        verify(notifications, times(3)).toAdmins(eq("member.applied"), eq("member:audit"), anyString(), anyString(),
+                anyString(), eq("member"), eq(30L));
+    }
+
+    @Test
     void takenUsernameDoesNotBurnTheWechatTicket() {
         when(memberMapper.exists(any())).thenReturn(true);
         BizException e = assertThrows(BizException.class, () -> service.apply(apply("liming2016"), CLIENT));
@@ -124,12 +137,12 @@ class MemberApplicationServiceTest {
     @Test
     void expiredTicketOrAlreadyBoundWechatIsRejected() {
         when(tickets.consume(TICKET)).thenReturn(Optional.empty());
-        assertEquals("微信关联已过期，请重新扫码",
+        assertEquals("微信关联已过期，请重新关联，或先不关联直接提交",
                 assertThrows(BizException.class, () -> service.apply(apply("liming2016"), CLIENT)).getMessage());
 
         when(tickets.consume(TICKET)).thenReturn(Optional.of(new WechatIdentity("oTestOpenid0001", null, true)));
         when(wechatMapper.exists(any())).thenReturn(true);
-        assertEquals("该微信已绑定账号，请在微信中打开网站",
+        assertEquals("该微信已绑定其他账号，请在微信中打开网站",
                 assertThrows(BizException.class, () -> service.apply(apply("liming2016"), CLIENT)).getMessage());
         verify(memberMapper, never()).insert(any(Member.class));
     }
@@ -163,8 +176,12 @@ class MemberApplicationServiceTest {
     }
 
     private static MemberAuthDto.ApplyRequest apply(String username) {
-        return new MemberAuthDto.ApplyRequest(TICKET, username, "secret2026", " 李明 ", 2016, "计算机系", "", "13800000000",
-                null, null, null, true, "c".repeat(32), "A7K2");
+        return apply(username, TICKET);
+    }
+
+    private static MemberAuthDto.ApplyRequest apply(String username, String wechatTicket) {
+        return new MemberAuthDto.ApplyRequest(wechatTicket, username, "secret2026", " 李明 ", 2016, "计算机系", "",
+                "13800000000", null, null, null, true, "c".repeat(32), "A7K2");
     }
 
     private static MemberAuthDto.ResubmitRequest resubmit() {

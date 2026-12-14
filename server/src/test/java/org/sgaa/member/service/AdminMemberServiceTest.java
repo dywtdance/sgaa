@@ -1,8 +1,12 @@
 package org.sgaa.member.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -19,10 +23,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.sgaa.auth.TokenRealm;
+import org.sgaa.auth.rule.CredentialRules;
+import org.sgaa.auth.rule.TempPasswords;
 import org.sgaa.auth.token.RefreshTokenService;
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.web.ClientInfo;
+import org.sgaa.member.dto.AdminMemberDto;
 import org.sgaa.member.entity.Member;
 import org.sgaa.member.entity.MemberAuditLog;
 import org.sgaa.member.entity.MemberWechat;
@@ -35,6 +42,9 @@ import org.sgaa.support.TestAuth;
 import org.sgaa.system.mapper.SysUserMapper;
 import org.sgaa.system.security.AdminPrincipal;
 import org.sgaa.system.service.OperationLogService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
 class AdminMemberServiceTest {
 
@@ -47,9 +57,11 @@ class AdminMemberServiceTest {
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final OperationLogService operationLog = mock(OperationLogService.class);
+    private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
 
     private final AdminMemberService service = new AdminMemberService(memberMapper, mock(MemberWechatMapper.class),
-            auditLogMapper, mock(SysUserMapper.class), refreshTokenService, notifications, operationLog, TestAuth.fixedClock());
+            auditLogMapper, mock(SysUserMapper.class), refreshTokenService, notifications, operationLog, passwordEncoder,
+            TestAuth.fixedClock());
 
     @BeforeAll
     static void initTableInfo() {
@@ -120,6 +132,47 @@ class AdminMemberServiceTest {
         assertEquals("会员状态已被其他人修改，请刷新后重试",
                 assertThrows(BizException.class, () -> service.approve(ME, 30L, CLIENT)).getMessage());
         verify(auditLogMapper, never()).insert(any(MemberAuditLog.class));
+    }
+
+    @Test
+    void resetPasswordIssuesATempPasswordAndSendsItToTheMember() {
+        Member m = member("approved", LocalDateTime.now());
+        m.setUsername("liming2016");
+        when(memberMapper.selectById(30L)).thenReturn(m);
+        when(passwordEncoder.encode(anyString())).thenReturn("{bcrypt}hash");
+
+        AdminMemberDto.TempPassword result = service.resetPassword(ME, 30L, CLIENT);
+
+        String temp = result.tempPassword();
+        LocalDateTime expiresAt = LocalDateTime.now(TestAuth.fixedClock()).plus(TempPasswords.VALIDITY);
+        assertEquals(TempPasswords.LENGTH, temp.length());
+        assertNull(CredentialRules.checkPassword(temp, "liming2016"));
+        assertEquals("liming2016", result.username());
+        assertEquals(expiresAt, result.expiresAt());
+        assertFalse(result.toString().contains(temp), "toString 不能带出临时密码");
+
+        verify(passwordEncoder).encode(temp);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<LambdaUpdateWrapper<Member>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(memberMapper).update(isNull(), update.capture());
+        String sqlSet = update.getValue().getSqlSet();
+        assertTrue(sqlSet.contains("must_change_password") && sqlSet.contains("temp_password_expires_at"), sqlSet);
+        assertTrue(update.getValue().getParamNameValuePairs().containsValue(true));
+
+        verify(refreshTokenService).revokeAll(TokenRealm.MEMBER, 30L, RefreshTokenService.REASON_PASSWORD_RESET);
+        verify(notifications).sendTempPassword(30L, temp, expiresAt);
+        verify(operationLog).record(1L, "member", "reset_password", "member", 30L, null, CLIENT);
+        MemberAuditLog log = capturedAudit();
+        assertEquals("reset_password", log.getAction());
+        assertEquals("approved", log.getFromStatus());
+        assertEquals("approved", log.getToStatus());
+    }
+
+    @Test
+    void resetPasswordOfAMissingMemberIsNotFound() {
+        BizException e = assertThrows(BizException.class, () -> service.resetPassword(ME, 99L, CLIENT));
+        assertEquals(ErrorCode.NOT_FOUND, e.getErrorCode());
+        verify(notifications, never()).sendTempPassword(anyLong(), anyString(), any());
     }
 
     private MemberAuditLog capturedAudit() {

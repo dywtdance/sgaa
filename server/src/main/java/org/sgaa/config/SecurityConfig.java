@@ -56,9 +56,13 @@ public class SecurityConfig {
         // 开发联调用的微信扫码模拟，只在 SGAA_WECHAT_SIMULATE=true 时存在（wechat.controller.DevWechatController）
         "/dev/wechat-ticket"};
 
-    /** 会员在修改临时密码之前，只能访问这些接口。 */
+    /**
+     * 会员在修改临时密码之前，只能访问这些接口。通知也放行：微信内免密登录的会员要在站内信里看到管理员重置的临时密码，
+     * 才能用它改密（sgaa/PHASE1_REQUIREMENTS.md 3.4“重置密码”）。
+     */
     static final Set<String> MEMBER_ALLOWED_BEFORE_PASSWORD_CHANGE = Set.of(
-            "/auth/me", "/auth/password", "/auth/logout");
+            "/auth/me", "/auth/password", "/auth/logout",
+            "/me/notifications", "/me/notifications/unread-count", "/me/notifications/read");
 
     @Bean
     @Order(1)

@@ -1,8 +1,15 @@
 package org.sgaa.notify.service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.sgaa.notify.entity.Notification;
 import org.sgaa.notify.mapper.NotificationMapper;
+import org.sgaa.notify.rule.TempPasswordNotice;
 import org.springframework.stereotype.Service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +57,49 @@ public class NotificationService {
         mapper.insert(n);
         log.debug("后台通知 type={} permission={} id={}", type, requiredPermission, n.getId());
         return n.getId();
+    }
+
+    /**
+     * 管理员重置密码后发给会员的站内信，正文含临时密码（TempPasswordNotice）。该会员以前的临时密码通知先失效。
+     * 微信模板消息（M1-5）只提示到站内信查看，不带密码。
+     */
+    public long sendTempPassword(long memberId, String tempPassword, LocalDateTime expiresAt) {
+        expireTempPasswords(memberId);
+        Notification n = base(TempPasswordNotice.TYPE, AUDIENCE_MEMBER, TempPasswordNotice.TITLE,
+                TempPasswordNotice.content(tempPassword, expiresAt), TempPasswordNotice.LINK, "member", memberId);
+        n.setTargetMemberId(memberId);
+        n.setExpiresAt(expiresAt);
+        mapper.insert(n);
+        log.debug("站内通知 type={} memberId={} id={}", TempPasswordNotice.TYPE, memberId, n.getId());
+        return n.getId();
+    }
+
+    /** 会员改了密码，或管理员再次重置：该会员还带着临时密码的通知立即失效。返回改写的条数。 */
+    public int expireTempPasswords(long memberId) {
+        return invalidate(mapper.selectList(new LambdaQueryWrapper<Notification>()
+                .eq(Notification::getAudience, AUDIENCE_MEMBER)
+                .eq(Notification::getTargetMemberId, memberId)
+                .eq(Notification::getType, TempPasswordNotice.TYPE)
+                .isNotNull(Notification::getExpiresAt)));
+    }
+
+    /** 已过期的临时密码通知改写正文（TempPasswordNoticeJob 每小时调用）。返回改写的条数。 */
+    public int expireOverdueTempPasswords(LocalDateTime now) {
+        return invalidate(mapper.selectList(new LambdaQueryWrapper<Notification>()
+                .eq(Notification::getType, TempPasswordNotice.TYPE)
+                .isNotNull(Notification::getExpiresAt)
+                .le(Notification::getExpiresAt, now)));
+    }
+
+    /** 正文里的临时密码换成「已失效」，并清空 expires_at，表示这条已经处理过。 */
+    private int invalidate(List<Notification> notices) {
+        for (Notification n : notices) {
+            mapper.update(null, new LambdaUpdateWrapper<Notification>()
+                    .set(Notification::getContent, TempPasswordNotice.invalidate(n.getContent()))
+                    .set(Notification::getExpiresAt, null)
+                    .eq(Notification::getId, n.getId()));
+        }
+        return notices.size();
     }
 
     private static Notification base(String type, String audience, String title, String content, String link,

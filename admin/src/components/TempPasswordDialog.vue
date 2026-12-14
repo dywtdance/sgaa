@@ -4,7 +4,12 @@ import { ElMessage } from 'element-plus'
 import type { TempPassword } from '@/api/system'
 import { formatTime } from '@/utils/labels'
 
-const props = defineProps<{ value: TempPassword | null; title: string }>()
+const props = defineProps<{
+  value: TempPassword | null
+  title: string
+  /** 提示文字；不传时用默认的“只显示这一次” */
+  note?: string
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 async function copy() {
@@ -27,7 +32,12 @@ async function copy() {
     @close="emit('close')"
   >
     <template v-if="value">
-      <el-alert type="warning" :closable="false" show-icon title="临时密码只显示这一次，请当面或通过可靠渠道告知本人。" />
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="note ?? '临时密码只显示这一次，请当面或通过可靠渠道告知本人。'"
+      />
       <dl class="temp">
         <dt>登录名</dt>
         <dd>{{ value.username }}</dd>

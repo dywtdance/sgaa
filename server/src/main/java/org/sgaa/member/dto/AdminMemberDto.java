@@ -38,6 +38,15 @@ public final class AdminMemberDto {
             String snapshot, LocalDateTime createTime) {
     }
 
+    /** 重置密码的结果：临时密码只返回这一次。toString 不输出密码，避免进日志。 */
+    public record TempPassword(long id, String username, String tempPassword, LocalDateTime expiresAt) {
+
+        @Override
+        public String toString() {
+            return "TempPassword[id=" + id + ", username=" + username + "]";
+        }
+    }
+
     public record ReasonRequest(@Size(max = 255, message = "原因最多 255 个字") String reason) {
     }
 

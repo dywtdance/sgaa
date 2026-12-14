@@ -47,6 +47,9 @@ async function logout() {
   <div class="auth-page">
     <p class="auth-page__notice" :class="{ 'auth-page__notice--warn': forced }">
       {{ forced ? '当前是临时密码，请先设置自己的密码再继续使用。' : '修改后，其他设备上的登录会退出。' }}
+      <template v-if="forced">
+        <br />管理员重置的临时密码在<RouterLink to="/me/notifications">我的通知</RouterLink>里。
+      </template>
     </p>
     <Form @submit="submit">
       <CellGroup inset>

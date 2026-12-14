@@ -25,6 +25,7 @@ const router = createRouter({
     { path: '/events', name: 'events', component: placeholder, meta: { title: '活动', tabbar: true } },
     { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { title: '我的', tabbar: true } },
     { path: '/me/password', name: 'change-password', component: () => import('@/views/ChangePasswordView.vue'), meta: { title: '修改密码', auth: true } },
+    { path: '/me/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { title: '我的通知', auth: true } },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登录' } },
     { path: '/apply', name: 'apply', component: () => import('@/views/ApplyView.vue'), meta: { title: '校友认证' } },
     { path: '/privacy', name: 'privacy', component: placeholder, meta: { title: '隐私政策' } },
@@ -38,8 +39,10 @@ router.beforeEach(async (to) => {
   await auth.init()
   if (to.name === 'login' && auth.loggedIn) return { name: 'me' }
   if (to.meta.auth && !auth.loggedIn) return { name: 'login', query: { redirect: to.fullPath } }
-  // 临时密码：后端在改密前只放行少数接口，前端也只放行改密页
-  if (auth.me?.mustChangePassword && to.name !== 'change-password') return { name: 'change-password' }
+  // 临时密码：后端在改密前只放行少数接口，前端也只放行改密页和通知页（微信内免密登录的会员要从站内信里看临时密码）
+  if (auth.me?.mustChangePassword && to.name !== 'change-password' && to.name !== 'notifications') {
+    return { name: 'change-password' }
+  }
   return true
 })
 

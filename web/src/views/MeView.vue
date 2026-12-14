@@ -1,13 +1,23 @@
 <script setup lang="ts">
-// 我的（sgaa/design/mobile/README.md 5.5）。本期先做身份区、认证状态卡片、修改密码与退出；
-// 我的报名、收藏、留言与通知等入口随对应功能上线。
-import { computed } from 'vue'
+// 我的（sgaa/design/mobile/README.md 5.5）。本期先做身份区、认证状态卡片、我的通知、修改密码与退出；
+// 我的报名、收藏、留言等入口随对应功能上线。“我的通知”的未读数与顶栏铃铛是同一份。
+// 每次进入本页重新读取账号信息：审核通过、驳回、停用后，状态卡片要跟着变，不能停在登录时的状态。
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Cell, CellGroup, showConfirmDialog } from 'vant'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
 
 const auth = useAuthStore()
+const notifications = useNotificationStore()
+const unreadText = computed(() => (notifications.unread > 0 ? `${notifications.unread} 条未读` : ''))
 const router = useRouter()
+
+onMounted(() => {
+  if (auth.loggedIn) auth.loadMe().catch(() => {
+    // 取不到就先显示已有的信息，下次进入再取
+  })
+})
 
 const statusCard = computed(() => {
   switch (auth.me?.status) {
@@ -40,7 +50,7 @@ async function logout() {
       <div v-if="auth.me" class="me__who">
         <h1 class="me__name">{{ auth.me.nickname }}</h1>
         <p class="me__meta">{{ auth.me.gradYear }} 届 · {{ auth.me.major }}</p>
-        <p class="me__meta">{{ auth.me.wechatBound ? '已绑定微信' : '未绑定微信' }}</p>
+        <p class="me__meta">{{ auth.me.wechatBound ? '已关联微信' : '未关联微信' }}</p>
       </div>
       <div v-else class="me__who">
         <h1 class="me__name">游客</h1>
@@ -60,6 +70,7 @@ async function logout() {
     </div>
 
     <CellGroup v-else inset class="me__entries">
+      <Cell title="我的通知" is-link to="/me/notifications" :value="unreadText" />
       <Cell title="修改密码" is-link to="/me/password" />
       <Cell title="退出登录" is-link @click="logout" />
     </CellGroup>

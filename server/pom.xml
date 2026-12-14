@@ -143,10 +143,22 @@
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
+            <!--
+              控制台输出一律 UTF-8：Windows 中文系统默认按 GBK / Big5 输出，IDEA 控制台按 UTF-8 显示就会乱码，
+              而且 Big5 没有简体字。Maven 本身的 JVM 由 .mvn/jvm.config 设定，这里管测试进程和 spring-boot:run。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <jvmArguments>-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8</jvmArguments>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>

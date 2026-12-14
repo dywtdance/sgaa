@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// 会员审核（菜单 MemberList）：列表、详情（含每次提交的资料快照与审核记录）、通过、驳回、停用与恢复。
-// 驳回必须填原因，原因会通过站内通知发给申请人。
-import { computed, onMounted, reactive, ref } from 'vue'
+// 会员审核（菜单 MemberList）：列表、详情（含每次提交的资料快照与审核记录）、通过、驳回、停用与恢复、重置密码。
+// 驳回必须填原因，原因会通过站内通知发给申请人。重置密码的临时密码同时以站内信发给会员（sgaa/PHASE1_REQUIREMENTS.md 3.4）。
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { errorMessage } from '@/api/http'
@@ -13,6 +13,8 @@ import {
   type MemberItem,
   type MemberStatus,
 } from '@/api/members'
+import type { TempPassword } from '@/api/system'
+import TempPasswordDialog from '@/components/TempPasswordDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime, label } from '@/utils/labels'
 
@@ -43,6 +45,15 @@ function search() {
   void load()
 }
 
+// 已经在本页时点通知里的“待审核”链接：组件不会重建，按新的筛选条件重新查询
+watch(
+  () => route.query.status,
+  (status) => {
+    query.status = typeof status === 'string' ? status : ''
+    search()
+  },
+)
+
 // ---------------------------------------------------------------- 详情
 
 const detail = ref<MemberDetail | null>(null)
@@ -67,7 +78,11 @@ const can = computed(() => ({
   audit: auth.can('member:audit') && detail.value?.status === 'pending',
   disable: auth.can('member:disable') && detail.value !== null && detail.value.status !== 'disabled',
   restore: auth.can('member:disable') && detail.value?.status === 'disabled',
+  resetPassword: auth.can('member:reset-password') && detail.value !== null,
 }))
+
+const tempPassword = ref<TempPassword | null>(null)
+const TEMP_NOTE = '临时密码已通过站内信发给对方，登录后可以看到。对方忘了密码、登录不了时，请当面或电话把临时密码告诉本人。'
 
 async function run(action: () => Promise<void>, success: string) {
   acting.value = true
@@ -137,6 +152,29 @@ async function restore() {
   const d = detail.value
   if (!d) return
   await run(() => memberApi.restore(d.id), '已恢复')
+}
+
+async function resetPassword() {
+  const d = detail.value
+  if (!d) return
+  try {
+    await ElMessageBox.confirm(
+      `将为「${d.realName}」生成临时密码（72 小时内有效）。原密码立即失效，已登录的设备会退出；对方用临时密码登录后需要先设置新密码。`,
+      '重置密码',
+      { type: 'warning', confirmButtonText: '重置', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  acting.value = true
+  try {
+    tempPassword.value = await memberApi.resetPassword(d.id)
+    await refreshDetail()
+  } catch (e) {
+    ElMessage.error(errorMessage(e))
+  } finally {
+    acting.value = false
+  }
 }
 
 function snapshotLines(snapshot: string | null): string[] {
@@ -257,6 +295,7 @@ onMounted(load)
         <el-button v-if="can.audit" :loading="acting" @click="reject">驳回</el-button>
         <el-button v-if="can.disable" type="danger" plain :loading="acting" @click="disable">停用</el-button>
         <el-button v-if="can.restore" :loading="acting" @click="restore">恢复</el-button>
+        <el-button v-if="can.resetPassword" :loading="acting" @click="resetPassword">重置密码</el-button>
       </div>
 
       <h3 class="detail-title">审核记录</h3>
@@ -274,6 +313,8 @@ onMounted(load)
       </el-timeline>
     </template>
   </el-drawer>
+
+  <TempPasswordDialog :value="tempPassword" title="密码已重置" :note="TEMP_NOTE" @close="tempPassword = null" />
 </template>
 
 <style scoped>

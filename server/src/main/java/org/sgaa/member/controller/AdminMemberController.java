@@ -6,6 +6,8 @@ import org.sgaa.common.web.ClientInfo;
 import org.sgaa.member.dto.AdminMemberDto;
 import org.sgaa.member.service.AdminMemberService;
 import org.sgaa.system.security.AdminPrincipal;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +24,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 
-/** 会员管理（后台页面 MemberList）：列表、详情、审核、停用与恢复。 */
+/** 会员管理（后台页面 MemberList）：列表、详情、审核、停用与恢复、重置密码。 */
 @RestController
 @RequestMapping("/admin/members")
 @RequiredArgsConstructor
@@ -69,6 +71,16 @@ public class AdminMemberController {
             @Valid @RequestBody(required = false) AdminMemberDto.ReasonRequest body, HttpServletRequest request) {
         service.disable(me, id, body == null ? null : body.reason(), ClientInfo.of(request));
         return ApiResponse.ok();
+    }
+
+    /** 返回临时密码，只此一次；不让浏览器或代理缓存。 */
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasAuthority('member:reset-password')")
+    public ResponseEntity<ApiResponse<AdminMemberDto.TempPassword>> resetPassword(
+            @AuthenticationPrincipal AdminPrincipal me, @PathVariable long id, HttpServletRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.ok(service.resetPassword(me, id, ClientInfo.of(request))));
     }
 
     @PostMapping("/{id}/restore")

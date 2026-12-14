@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 守住 AGENTS.md 3.2 的约定：后台接口（/admin/**，登录相关的 /admin/auth/** 除外）每一个都要写
- * {@code @PreAuthorize("hasAuthority('<权限编码>')")}。只登录、不校验权限的后台接口会让任何后台账号都能调用。
+ * 守住 AGENTS.md 3.2 的约定：后台接口（/admin/**；登录相关的 /admin/auth/** 与当前账号自己数据的 /admin/me/** 除外）
+ * 每一个都要写 {@code @PreAuthorize("hasAuthority('<权限编码>')")}。只登录、不校验权限的后台接口会让任何后台账号都能调用。
  */
 class AdminEndpointSecurityTest {
 
@@ -41,7 +41,7 @@ class AdminEndpointSecurityTest {
                 for (String prefix : prefixes) {
                     for (String path : mapping.path().length == 0 ? new String[] {""} : mapping.path()) {
                         String full = prefix + path;
-                        if (full.startsWith("/admin/") && !full.startsWith("/admin/auth/")) {
+                        if (full.startsWith("/admin/") && !full.startsWith("/admin/auth/") && !full.startsWith("/admin/me/")) {
                             if (!classSecured && !AnnotatedElementUtils.hasAnnotation(method, PreAuthorize.class)) {
                                 missing.add(controller.getSimpleName() + "#" + method.getName() + " " + full);
                             }

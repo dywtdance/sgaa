@@ -42,7 +42,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 校友认证申请（sgaa/SPEC.md 2.2；一期流程见 PHASE1_REQUIREMENTS 3.4）。
  *
  * <ul>
- *   <li>先关联微信再提交：申请必须带微信身份凭据，申请与微信绑定一起建立；一个微信只能绑一个会员；</li>
+ *   <li>网站账号（登录名 + 密码）是会员的身份，申请不需要微信。微信是可选的旁路：绑定后可在微信内免密登录、
+ *       接收服务号模板消息。申请时已拿到微信身份凭据的（如在微信内打开网站），随申请一起绑定；一个微信只能绑一个会员；</li>
  *   <li>提交后会员为待审核并直接登录，同时给有 member:audit 权限的后台账号发通知；</li>
  *   <li>被驳回后可修改资料重新提交，回到待审核；每次提交都在审核记录里留一份资料快照。</li>
  * </ul>
@@ -82,11 +83,15 @@ public class MemberApplicationService {
         if (memberMapper.exists(new LambdaQueryWrapper<Member>().eq(Member::getUsername, username))) {
             throw BizException.conflict("登录名已被使用，换一个吧");
         }
-        // 最后才作废微信凭据：前面的格式问题改完还能接着用同一张凭据提交
-        WechatIdentity wechat = wechatTickets.consume(request.wechatTicket())
-                .orElseThrow(() -> BizException.badRequest("微信关联已过期，请重新扫码"));
-        if (wechatMapper.exists(new LambdaQueryWrapper<MemberWechat>().eq(MemberWechat::getOpenid, wechat.openid()))) {
-            throw BizException.conflict("该微信已绑定账号，请在微信中打开网站");
+        // 微信可选；带了凭据就最后才作废：前面的格式问题改完还能接着用同一张凭据提交
+        WechatIdentity wechat = null;
+        String ticket = TextRules.trim(request.wechatTicket());
+        if (!ticket.isEmpty()) {
+            wechat = wechatTickets.consume(ticket)
+                    .orElseThrow(() -> BizException.badRequest("微信关联已过期，请重新关联，或先不关联直接提交"));
+            if (wechatMapper.exists(new LambdaQueryWrapper<MemberWechat>().eq(MemberWechat::getOpenid, wechat.openid()))) {
+                throw BizException.conflict("该微信已绑定其他账号，请在微信中打开网站");
+            }
         }
 
         Member member = new Member();
@@ -102,18 +107,20 @@ public class MemberApplicationService {
                 request.phone(), request.email(), request.recommender(), request.applyNote());
         memberMapper.insert(member);
 
-        MemberWechat binding = new MemberWechat();
-        binding.setMemberId(member.getId());
-        binding.setOpenid(wechat.openid());
-        binding.setUnionid(wechat.unionid());
-        binding.setSubscribed(wechat.subscribed());
-        binding.setSubscribedAt(wechat.subscribed() ? now : null);
-        binding.setBoundAt(now);
-        wechatMapper.insert(binding);
+        if (wechat != null) {
+            MemberWechat binding = new MemberWechat();
+            binding.setMemberId(member.getId());
+            binding.setOpenid(wechat.openid());
+            binding.setUnionid(wechat.unionid());
+            binding.setSubscribed(wechat.subscribed());
+            binding.setSubscribedAt(wechat.subscribed() ? now : null);
+            binding.setBoundAt(now);
+            wechatMapper.insert(binding);
+        }
 
         audit(member, "submit", null, MemberStatusRules.PENDING);
         notifyAdmins(member);
-        log.info("收到认证申请 memberId={} gradYear={}", member.getId(), member.getGradYear());
+        log.info("收到认证申请 memberId={} gradYear={} wechat={}", member.getId(), member.getGradYear(), wechat != null);
         return authService.issue(member.getId(), false, client);
     }
 

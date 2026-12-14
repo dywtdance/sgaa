@@ -1,6 +1,6 @@
 // 会员管理接口（server：member.controller.AdminMemberController）。
 import { http } from './http'
-import type { PageResult } from './system'
+import type { PageResult, TempPassword } from './system'
 
 export type MemberStatus = 'pending' | 'approved' | 'rejected' | 'disabled'
 
@@ -52,6 +52,8 @@ export const memberApi = {
   reject: (id: number, reason: string) => http.post<void>(`/admin/members/${id}/reject`, { reason }),
   disable: (id: number, reason: string | null) => http.post<void>(`/admin/members/${id}/disable`, { reason }),
   restore: (id: number) => http.post<void>(`/admin/members/${id}/restore`),
+  /** 生成临时密码（72 小时有效），同时以站内信发给会员；返回值只此一次 */
+  resetPassword: (id: number) => http.post<TempPassword>(`/admin/members/${id}/reset-password`),
 }
 
 export const memberStatusLabels: Record<MemberStatus, string> = {

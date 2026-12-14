@@ -1,5 +1,6 @@
 package org.sgaa.member.service;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import org.sgaa.auth.TokenRealm;
+import org.sgaa.auth.rule.TempPasswords;
 import org.sgaa.auth.token.RefreshTokenService;
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
@@ -31,6 +33,7 @@ import org.sgaa.system.entity.SysUser;
 import org.sgaa.system.mapper.SysUserMapper;
 import org.sgaa.system.security.AdminPrincipal;
 import org.sgaa.system.service.OperationLogService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +45,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 后台会员管理：认证审核（通过、驳回）、停用与恢复（sgaa/SPEC.md 2.1、2.2）。
+ * 后台会员管理：认证审核（通过、驳回）、停用与恢复（sgaa/SPEC.md 2.1、2.2），重置密码（sgaa/PHASE1_REQUIREMENTS.md 3.4）。
  *
  * <p>每次状态变更都写审核记录（member_audit_log）和操作日志，并给会员发站内通知；驳回必须填原因。
  * 停用后作废该会员全部 refresh token（AGENTS.md 3.3）；停用的会员仍能登录看到“已停用”提示，互动权限同游客。
@@ -53,6 +56,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AdminMemberService {
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final MemberMapper memberMapper;
     private final MemberWechatMapper wechatMapper;
     private final MemberAuditLogMapper auditLogMapper;
@@ -60,6 +65,7 @@ public class AdminMemberService {
     private final RefreshTokenService refreshTokenService;
     private final NotificationService notifications;
     private final OperationLogService operationLog;
+    private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public PageResult<AdminMemberDto.Item> page(String keyword, String status, Integer gradYear, long page, long size) {
@@ -165,6 +171,31 @@ public class AdminMemberService {
                 "/me", "member", id);
         operationLog.record(me.id(), "member", "restore", "member", id, null, client);
         log.info("恢复会员 memberId={} status={}", id, to);
+    }
+
+    /**
+     * 重置密码：生成临时密码（72 小时有效，登录后必须修改），作废该会员全部登录，临时密码通过站内信发给会员，
+     * 同时返回给操作人一次（只在电脑上用、又忘了密码的会员看不到站内信，需要管理员线下告知）。任何状态的会员都可以重置。
+     */
+    @Transactional
+    public AdminMemberDto.TempPassword resetPassword(AdminPrincipal me, long id, ClientInfo client) {
+        Member m = mustExist(id);
+        String tempPassword = TempPasswords.generate(RANDOM);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime expiresAt = now.plus(TempPasswords.VALIDITY);
+        memberMapper.update(null, new LambdaUpdateWrapper<Member>()
+                .set(Member::getPasswordHash, passwordEncoder.encode(tempPassword))
+                .set(Member::getMustChangePassword, true)
+                .set(Member::getTempPasswordExpiresAt, expiresAt)
+                .set(Member::getUpdateUser, OperatorContext.adminUserId())
+                .set(Member::getUpdateTime, now)
+                .eq(Member::getId, id));
+        audit(id, "reset_password", m.getStatus(), m.getStatus(), null);
+        refreshTokenService.revokeAll(TokenRealm.MEMBER, id, RefreshTokenService.REASON_PASSWORD_RESET);
+        notifications.sendTempPassword(id, tempPassword, expiresAt);
+        operationLog.record(me.id(), "member", "reset_password", "member", id, null, client);
+        log.info("已重置会员密码 memberId={}", id);
+        return new AdminMemberDto.TempPassword(id, m.getUsername(), tempPassword, expiresAt);
     }
 
     // ------------------------------------------------------------------ 内部
