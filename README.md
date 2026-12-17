@@ -109,14 +109,15 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 
 ## 配置与环境
 
-两套环境只换配置不换代码（[一期需求](docs/spec/PHASE1_REQUIREMENTS.md) 4.4 节）。
+本机开发与两套部署环境共用代码（[一期需求](docs/spec/PHASE1_REQUIREMENTS.md) 4.4 节）。
 
 | Profile | 用途 | 配置文件 |
 | :--- | :--- | :--- |
-| `dev` | 本机开发、个人测试服务器（公网 IP、微信测试号、备案域名就绪前暂用本地图片） | `server/src/main/resources/application-dev.yml` |
+| `dev` | 本机开发 | `server/src/main/resources/application-dev.yml` |
+| `staging` | 个人测试服务器（公网 IP、微信测试号、备案域名就绪前暂用本地图片） | `server/src/main/resources/application-staging.yml` |
 | `prod` | 单位正式服务器（备案域名、HTTPS、正式服务号、图片存 COS） | `server/src/main/resources/application-prod.yml` |
 
-必须显式设置 `SPRING_PROFILES_ACTIVE=dev` 或 `prod`，未设置时启动失败。部署密钥通过环境变量注入。公众号参数由后台维护，见 [数据库设计](docs/database.md) 4.7 节。微信关联可选，会员认证依据网站账号和审核状态。
+通过 `SPRING_PROFILES_ACTIVE` 或 `--spring.profiles.active` 显式选择一个环境。命令行优先。Spring 实际激活的环境为空、未知或多选时，在连接数据库前终止启动。密钥只从环境变量读取。正式环境额外检查 `MAIL_PASSWORD`、`COS_SECRET_ID`、`COS_SECRET_KEY`。各环境默认 INFO，不输出 SQL 与参数。公众号参数由后台维护，见 [数据库设计](docs/database.md) 4.7 节。微信关联可选，会员认证依据网站账号和审核状态。
 
 | 变量 | 说明 |
 | :--- | :--- |
@@ -128,7 +129,7 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `MAIL_HOST`、`MAIL_PORT`、`MAIL_SSL` | 发信用的 SMTP 服务器（邮箱验证码）。端口默认 465、默认走 SSL（QQ、163、腾讯云邮件推送都是这样）。开发测试期用个人邮箱，上线前换单位邮箱或腾讯云邮件推送；正式环境不设 `MAIL_HOST` 无法启动 |
 | `MAIL_USERNAME`、`MAIL_PASSWORD` | SMTP 登录账号与密码。个人邮箱填邮箱地址和**授权码**（不是邮箱登录密码）；授权码等同密码，只放环境变量 |
 | `MAIL_FROM`、`MAIL_FROM_NAME` | 发件地址与发件人显示名，默认取 `MAIL_USERNAME` 和“SGAA 校友会”。个人邮箱要求发件地址与登录账号一致，一般不用设 |
-| `SGAA_COOKIE_SECURE` | 仅测试环境：refresh Cookie 是否带 `Secure`，默认 `false`（测试服务器只有 http）；测试环境换上 HTTPS 后改为 `true` |
+| `SGAA_COOKIE_SECURE` | `dev`、`staging` 的 refresh Cookie 默认带 `Secure`。仅为 HTTP 联调显式设为 `false`，模板中已注明。`prod` 强制开启 |
 | `SGAA_PUBLIC_BASE_URL` | 站点对外地址（测试环境为 `http://<公网IP>`） |
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |
 | `SGAA_SECRET_KEY` | 加密数据库里的密钥类配置（微信 AppSecret、Token、EncodingAESKey）的主密钥：32 字节随机数的 Base64，用 `openssl rand -base64 32` 生成，测试与正式环境不同。丢了就解不开已保存的密钥，要到后台重新填写；所有环境均须设置。公众号参数在后台「系统管理 → 微信配置」里填 |
@@ -143,7 +144,7 @@ npm --prefix web run type-check
 npm --prefix admin run type-check
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) 在 PR 和主分支推送时跑后端测试、两端 `npm ci` 与构建（含类型检查），并在独立容器验证本机编排与种子数据。单元测试无需启动数据库。
+[GitHub Actions](.github/workflows/ci.yml) 在 PR 和主分支推送时跑后端测试、两端 `npm ci` 与构建（含类型检查），并连接独立的 MySQL、Redis 容器启动后端，检查健康接口、Flyway 迁移历史与演示数据重复导入。单元测试无需启动数据库。
 
 ## 构建与部署
 
@@ -153,7 +154,7 @@ npm --prefix web run build             # web/dist
 npm --prefix admin run build           # admin/dist
 ```
 
-服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 由 systemd 以 `SPRING_PROFILES_ACTIVE=dev`（或 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 用 `deploy/docker-compose.yml` 编排。服务器安装步骤见 [`deploy/README.md`](deploy/README.md) 第 8 节；之后每次发布在本机执行 `.\deploy\app\publish.ps1 -Server root@<服务器IP>`，构建、上传、重启一步完成。
+服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 由 systemd 以 `SPRING_PROFILES_ACTIVE=staging`（正式站点用 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 用 `deploy/docker-compose.yml` 编排。服务器安装步骤见 [`deploy/README.md`](deploy/README.md) 第 8 节；之后每次发布在本机执行 `.\deploy\app\publish.ps1 -Server root@<服务器IP>`，构建、上传、重启一步完成。
 
 ## 文档索引
 
@@ -171,3 +172,26 @@ npm --prefix admin run build           # admin/dist
 | [微信测试号](docs/spec/WECHAT_TEST.md) | 配置、联调步骤与验收 | 联调微信时 |
 | [走查清单](docs/spec/WALKTHROUGH.md)、[原型演示串讲](docs/spec/DEMO_SCRIPT.md) | 原型场景与正式验收差异 | 自测与演示 |
 | [任务单模板](docs/plan/TASK_TEMPLATE.md)、[PR 模板](.github/pull_request_template.md) | 单步范围、验收标准、测试方式与截图 | 开工及交付 |
+
+### 一期任务单
+
+按 [任务单模板](docs/plan/TASK_TEMPLATE.md) 的方式指定步骤。编号来自 2026-12-17 交接方案第 2.4 节。第 0 步为开工准备。
+
+| 任务单 | 前置工作 |
+| --- | --- |
+| [01 · 审查问题修复](docs/plan/01-review-fixes.md) | 第 0 步开工准备 |
+| [02 · 设计变量与基础组件](docs/plan/02-design-foundations.md) | 第 0 步开工准备 |
+| [03 · 图片上传与存储](docs/plan/03-image-storage.md) | 第 0 步开工准备 |
+| [04 · 后台内容基础：分类、站点设置](docs/plan/04-site-settings.md) | 第 3 步 |
+| [05 · 文章](docs/plan/05-articles.md) | 第 2、3、4 步 |
+| [06 · 照片墙](docs/plan/06-photos.md) | 第 2、3、4 步 |
+| [07 · 活动](docs/plan/07-events.md) | 第 2、3、4 步 |
+| [08 · 首页](docs/plan/08-home.md) | 第 5、6、7 步 |
+| [09 · 留言板与评论治理](docs/plan/09-moderation.md) | 第 5 步 |
+| [10 · 个人中心与品牌页、隐私政策页](docs/plan/10-personal-pages.md) | 第 7、9 步 |
+| [11 · 找回密码（邮箱验证码）](docs/plan/11-password-recovery.md) | 第 1 步 |
+| [12 · 微信登录与关联](docs/plan/12-wechat-login.md) | 第 1 步 |
+| [13 · 微信分享与模板消息](docs/plan/13-wechat-sharing.md) | 第 5、7、12 步 |
+| [14 · 个人信息合规](docs/plan/14-privacy.md) | 第 10 步 |
+| [15 · 正式部署准备](docs/plan/15-production-readiness.md) | 第 3 步 |
+| [16 · 整体验收与正式服务号联调](docs/plan/16-acceptance.md) | 第 01–15 步 |

@@ -1,10 +1,13 @@
 package org.sgaa;
 
+import java.util.Set;
+
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
  * SGAA 校友会网站一期后端入口。
@@ -21,22 +24,29 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 public class SgaaApplication {
 
     public static void main(String[] args) {
-        // 在 Flyway 或其他外部连接初始化前拒绝缺失的环境配置，避免误连或退回临时密钥。
-        String profile = System.getenv("SPRING_PROFILES_ACTIVE");
-        if (!"dev".equals(profile) && !"prod".equals(profile)) {
-            throw new IllegalStateException("请设置 SPRING_PROFILES_ACTIVE 为 dev 或 prod");
-        }
-        requireSecrets("DB_PASSWORD", "REDIS_PASSWORD", "SGAA_JWT_SECRET", "SGAA_ADMIN_JWT_SECRET", "SGAA_SECRET_KEY");
-        if ("prod".equals(profile)) {
-            requireSecrets("MAIL_PASSWORD", "COS_SECRET_ID", "COS_SECRET_KEY");
-        }
-        SpringApplication.run(SgaaApplication.class, args);
+        SpringApplication app = new SpringApplication(SgaaApplication.class);
+        // 配置文件、命令行和环境变量已合并，尚未创建数据源或执行 Flyway。
+        app.addInitializers(context -> validateEnvironment(context.getEnvironment()));
+        app.run(args);
     }
 
-    private static void requireSecrets(String... names) {
+    static void validateEnvironment(ConfigurableEnvironment environment) {
+        String[] profiles = environment.getActiveProfiles();
+        if (profiles.length != 1 || !Set.of("dev", "staging", "prod").contains(profiles[0])) {
+            throw new IllegalStateException("请通过 SPRING_PROFILES_ACTIVE 或 --spring.profiles.active 选择唯一环境 dev、staging 或 prod");
+        }
+        requireSecrets(environment, "DB_PASSWORD", "REDIS_PASSWORD", "SGAA_JWT_SECRET", "SGAA_ADMIN_JWT_SECRET",
+                "SGAA_SECRET_KEY");
+        if ("prod".equals(profiles[0])) {
+            requireSecrets(environment, "MAIL_PASSWORD", "COS_SECRET_ID", "COS_SECRET_KEY");
+        }
+    }
+
+    private static void requireSecrets(ConfigurableEnvironment environment, String... names) {
         for (String name : names) {
-            String value = System.getenv(name);
-            if (value == null || value.isBlank()) {
+            // 不允许在命令行传入的同名参数代替环境变量。
+            Object value = environment.getSystemEnvironment().get(name);
+            if (!(value instanceof String secret) || secret.isBlank()) {
                 throw new IllegalStateException("未配置环境变量 " + name);
             }
         }

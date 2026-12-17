@@ -4,7 +4,7 @@
 
 ## 1. 配置
 
-1. 按 [部署说明](../../deploy/README.md) 第 8 节启用测试站点。设 `SPRING_PROFILES_ACTIVE=dev`、`SGAA_PUBLIC_BASE_URL=http://<测试服务器公网IP>`，关闭扫码模拟。确保公网 80 端口经 Nginx 转发 `/api/`，不暴露数据库或后端端口。
+1. 按 [部署说明](../../deploy/README.md) 第 8 节启用测试站点。设 `SPRING_PROFILES_ACTIVE=staging`、`SGAA_PUBLIC_BASE_URL=http://<测试服务器公网IP>`，关闭扫码模拟。确保公网 80 端口经 Nginx 转发 `/api/`，不暴露数据库或后端端口。
 2. 在可信连接下打开后台「系统管理 → 微信配置」，使用测试号 AppID、AppSecret 和双方一致的 Token。测试号**只支持明文模式**，不用 EncodingAESKey。不要通过公网 HTTP 传送后台凭据，不在截图、日志或仓库中保存参数。
 3. 在测试号后台填写下表。两个域名栏只填同一个测试服务器公网 IP，实际值不进仓库。
 

@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import org.sgaa.common.text.TextRules;
 
 /**
- * 文章相关的计算规则（sgaa/SPEC.md 4.3 节）。
+ * 文章相关的计算规则（docs/spec/SPEC.md 4.3 节）。
  */
 public final class ArticleRules {
 

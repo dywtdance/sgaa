@@ -144,6 +144,11 @@ async function onCommand(command: string) {
 }
 
 @media (max-width: 680px) {
+  .layout__header :deep(.el-dropdown),
+  .layout__user {
+    min-width: 0;
+  }
+
   .layout__main {
     padding: var(--space-4);
   }

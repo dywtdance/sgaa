@@ -24,6 +24,7 @@
 | `docs/spec/design/mobile/README.md` | 手机端版面规范：导航结构（底部五个标签：首页、照片、文章、活动、我的）、各页布局、触控与安全区、状态页 | 写 `web/` 页面之前 |
 | `docs/spec/WALKTHROUGH.md` | 功能走查清单，可当作验收用例 | 自测与验收时 |
 | `docs/spec/WECHAT_TEST.md` | 测试号、回调与验收 | 联调微信时 |
+| [`docs/plan/01–16`](README.md#一期任务单) | 每一步的范围、依赖、验收标准和测试证据 | 按编号开工前 |
 | `docs/plan/TASK_TEMPLATE.md`、`.github/pull_request_template.md` | 任务边界、逐条验收与截图 | 拆分任务、交付 PR 时 |
 
 后续开发按 `docs/plan/` 中对应编号的任务单执行。一个 PR 只完成一步，覆盖该步涉及的前台、后台和后端，逐条提供验证结果。界面变更附手机端截图，CI 必须通过，不自动合并。
@@ -70,6 +71,7 @@
 
 | 文件 | 章节 | 在改的内容 | 状态 |
 | :--- | :--- | :--- | :--- |
+| `AGENTS.md`、`README.md`、`docs/`、`deploy/`、`server/`、`admin/`、CI | 环境、验证、任务单及审查项 | 第 1 步审查修复 | 已完成 |
 | `AGENTS.md`、`README.md`、`docs/`、`deploy/`、环境配置、CI 与 PR 模板 | 规范索引、需求、设计、本机开发与验证 | 开工准备（codex/project-prep） | 已完成 |
 | `AGENTS.md`、`README.md` | 全文 | 从原型仓库复制并按 `server/`、`web/`、`admin/` 新结构改写路径 | 已完成 |
 | `AGENTS.md`、`README.md` | 0.1、0.2、0.3 节，第 3 节第 3、4 条，第 5 节 | 对齐双令牌登录态与 `docs/spec/design/mobile/README.md` | 已完成 |
@@ -152,6 +154,7 @@
    * 前台与后台的令牌互不通用：签名密钥（`SGAA_JWT_SECRET`、`SGAA_ADMIN_JWT_SECRET`）、JWT 的 `aud`、Cookie 名称与路径都分开；后台改密、停用账号同样作废该账号全部 refresh token。
    * 每个后台接口（`/api/admin/**`，登录相关的 `/api/admin/auth/**` 除外）都必须在方法上写 `@PreAuthorize("hasAuthority('<权限编码>')")`，`AdminEndpointSecurityTest` 会检查；只登录不校验权限的后台接口不允许出现。前台游客可访问的接口在 `config.SecurityConfig.MEMBER_PUBLIC` 里登记，其余默认要登录。
    * 例外：`/api/admin/me/**` 只处理当前后台账号自己的数据（如自己的通知），只要求登录；返回的内容必须在服务层按该账号的权限过滤（例如新的认证申请通知只给有 `member:audit` 的人），不得借此路径返回他人数据或执行管理操作。
+   * 后台会员列表和详情默认脱敏。完整信息必须单独授权、留痕，审核快照只取允许的字段，见 `docs/database.md` 4.1、4.2 节。
    * JWT 签名密钥只在环境变量里，测试与正式环境不同。
    * 原有的 XSS 转义与富文本白名单照常执行，作为第二层防护。
 4. **多端响应式适配**：
@@ -178,7 +181,7 @@
 * **权限判定只在后端**：原型的 `getEffectiveRole()`、`canInteract()`、`isAdmin()` 是前端判定，正式版必须由后端接口校验，前端判定只用于控制显示。第 3 节第 2、3 条列出的所有"不得出现""仅限""必须跳转"规则，都要有对应的后端校验和测试用例。
 * **XSS**：`escapeHtml()` 与 `sanitizeRichHtml()` 的白名单逻辑要在后端再实现一次，保存前清洗，不能只信任前端。
 * **接口变更同步文档**：新增或修改接口、字段、状态枚举时，同步更新本仓库的接口说明；涉及 `docs/spec/SPEC.md` 第 7 节数据模型或 `docs/spec/PHASE1_REQUIREMENTS.md` 的，按 0.0 节同步修订。
-* **两套环境，只换配置不换代码**：开发期在个人测试服务器（公网 IP）上用微信测试号联调，之后迁移到单位的正式服务器并用正式服务号。显式选择运行环境。部署密钥只从环境变量注入，公众号运行参数由后台维护，敏感字段按 `docs/database.md` 4.7 节加密。禁止提交真实参数。微信相关功能用测试号开发和测试，不要因为正式服务号还没下来而搁置。背景与共识见 `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节开头。
+* **两套环境，只换配置不换代码**：开发期在个人测试服务器（公网 IP）上用微信测试号联调，之后迁移到单位的正式服务器并用正式服务号。按 `README.md` 的配置表显式选择本机、测试站点或正式环境，三者不得混用。部署密钥只从环境变量注入，公众号运行参数由后台维护，敏感字段按 `docs/database.md` 4.7 节加密。禁止提交真实参数。微信相关功能用测试号开发和测试，不要因为正式服务号还没下来而搁置。背景与共识见 `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节开头。
 * **仓库是公开的**：远程仓库对所有人可见。`.env`、证书、私钥、`application-local.yml` 已在 `.gitignore` 中排除；提交前检查 diff，不要把密钥、服务器 IP、真实个人信息提交进来。
 * **测试数据**：开发、联调、截图、文档里一律使用虚构数据。不要把校友会预览时录入的真实个人信息复制到正式环境以外的任何地方，也不要写进文档、测试用例或提交记录。
 
@@ -192,7 +195,7 @@
   * ERROR：需要人处理的问题，如未处理的异常、外部服务（微信、COS、邮件）调用失败且重试也失败。带完整堆栈。
   * WARN：异常但系统还能继续，如慢请求、微信推送失败后的重试、令牌被重复使用（疑似被盗）。
   * INFO：值得追溯的业务事件，如登录成功与失败、审核通过与驳回、停用与恢复、重置密码、下架内容、导出名单、角色变更；以及 401、403、429。写清是谁对什么做了什么，例如 `审核通过 memberId=12`。
-  * DEBUG：开发排查用，如参数校验失败、SQL。正式环境 `org.sgaa` 为 INFO，不输出 DEBUG。
+  * DEBUG：开发排查用，如参数校验失败、SQL。各环境默认 INFO，禁止默认打印 SQL 和参数。
 * **不得写进日志的内容**：密码（含临时密码）、验证码、access token、refresh token 及其哈希、JWT 签名密钥、微信 AppSecret 与 `access_token`、Cookie 原文、身份证号。手机号、邮箱、openid 只记脱敏值，用 `LogMasks.phone(...)`、`LogMasks.email(...)`、`LogMasks.id(...)`；令牌类只记长度，用 `LogMasks.secret(...)`。不要直接打印实体对象或请求 DTO。
 * **用占位符，不拼字符串**：写 `log.info("审核通过 memberId={}", id)`，不写 `log.info("审核通过 " + id)`；异常对象作为最后一个参数传入，不要只记 `e.getMessage()`。
 * **业务追溯以表为准**：会员审核记在 `member_audit_log`，后台操作记在 `sys_operation_log`。日志会被切分删除（保留 30 天），不能代替这两张表。

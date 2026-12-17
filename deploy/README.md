@@ -304,6 +304,8 @@ chmod 755 /srv/sgaa/uploads
 
 ### 8.3 环境变量文件
 
+新旧测试站点均使用 `SPRING_PROFILES_ACTIVE=staging`。已有站点先修改 `/etc/sgaa/sgaa-server.env` 中的环境名，保留原有密钥，核对 `sgaa_test`、Redis 0 号库与对外地址，再按第 9 节重启。仅在 HTTP 测试期设 `SGAA_COOKIE_SECURE=false`，启用 HTTPS 时删除该行。测试站点不注册本机扫码模拟接口。
+
 ```bash
 cp /srv/sgaa/app/deploy/app/sgaa-server.env.example /etc/sgaa/sgaa-server.env
 chmod 600 /etc/sgaa/sgaa-server.env

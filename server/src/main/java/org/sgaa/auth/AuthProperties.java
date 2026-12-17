@@ -5,12 +5,12 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 登录态配置（application.yml 的 {@code sgaa.auth}）。签名密钥只从环境变量读取（application-dev.yml / application-prod.yml）。
+ * 登录态配置（application.yml 的 {@code sgaa.auth}）。签名密钥只从环境变量读取。
  *
  * @param accessTokenTtl    access JWT 有效期，前后台相同
  * @param refreshReuseGrace 旧 refresh token 被轮换后，这段时间内再次出现按“多个标签页同时刷新”处理，
  *                          只发新的 access token；超过这段时间再出现，判定为被盗用，作废该账号的全部令牌
- * @param cookieSecure      refresh Cookie 是否加 Secure；测试服务器只有 http，必须关掉，正式环境必须打开
+ * @param cookieSecure      refresh Cookie 是否加 Secure；默认开启，本机和测试站点使用 HTTP 联调时可关闭
  * @param cookieSameSite    refresh Cookie 的 SameSite
  * @param member            前台会员
  * @param admin             后台账号

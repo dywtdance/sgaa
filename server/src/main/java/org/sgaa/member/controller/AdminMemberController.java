@@ -49,6 +49,14 @@ public class AdminMemberController {
         return ApiResponse.ok(service.detail(id));
     }
 
+    @PostMapping("/{id}/contact")
+    @PreAuthorize("hasAuthority('member:view') and hasAuthority('member:view-contact')")
+    public ResponseEntity<ApiResponse<AdminMemberDto.Contact>> contact(
+            @AuthenticationPrincipal AdminPrincipal me, @PathVariable long id, HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.ok(service.contact(me, id, ClientInfo.of(request))));
+    }
+
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAuthority('member:audit')")
     public ApiResponse<Void> approve(@AuthenticationPrincipal AdminPrincipal me, @PathVariable long id,

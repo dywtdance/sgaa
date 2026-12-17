@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * 按时间自动判定活动状态（sgaa/SPEC.md 4.4 节），优先级从上到下：
+ * 按时间自动判定活动状态（docs/spec/SPEC.md 4.4 节），优先级从上到下：
  * <ol>
  *   <li>未上架 → 已下架</li>
  *   <li>当前时间晚于结束时间 → 已结束</li>

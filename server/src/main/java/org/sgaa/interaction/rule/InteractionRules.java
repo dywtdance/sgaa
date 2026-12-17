@@ -3,7 +3,7 @@ package org.sgaa.interaction.rule;
 import org.sgaa.common.text.TextRules;
 
 /**
- * 文章评论、留言板主留言与留言评论的内容规则（sgaa/SPEC.md 4.6 节：单条不超过 500 字）。
+ * 文章评论、留言板主留言与留言评论的内容规则（docs/spec/SPEC.md 4.6 节：单条不超过 500 字）。
  */
 public final class InteractionRules {
 

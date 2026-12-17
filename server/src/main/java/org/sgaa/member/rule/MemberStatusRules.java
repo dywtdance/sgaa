@@ -1,7 +1,7 @@
 package org.sgaa.member.rule;
 
 /**
- * 会员状态流转（sgaa/SPEC.md 2.1、2.2）。纯函数，单元测试见 MemberStatusRulesTest。
+ * 会员状态流转（docs/spec/SPEC.md 2.1、2.2）。纯函数，单元测试见 MemberStatusRulesTest。
  *
  * <pre>
  *   提交申请 ─▶ pending ──通过──▶ approved

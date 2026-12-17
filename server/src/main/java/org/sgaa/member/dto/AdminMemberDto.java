@@ -3,10 +3,12 @@ package org.sgaa.member.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** 后台会员管理的请求与返回体（member.controller.AdminMemberController）。后台显示真名与完整联系方式。 */
+/** 后台会员管理的请求与返回体（member.controller.AdminMemberController）。列表和详情始终脱敏。 */
 public final class AdminMemberDto {
 
     private AdminMemberDto() {
@@ -27,12 +29,25 @@ public final class AdminMemberDto {
             LocalDateTime lastLoginTime, LocalDateTime createTime, Wechat wechat, List<AuditLog> logs) {
     }
 
+    /** 明文只用于授权后的单次查看，不写入日志。 */
+    public record Contact(String phone, String email, String studentNo) {
+        @Override
+        public String toString() {
+            return "Contact[redacted]";
+        }
+    }
+
+    /** 同一字段白名单用于新快照写入和历史快照读取。 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ApplicationSnapshot(Integer gradYear, String major) {
+    }
+
     public record Wechat(boolean subscribed, LocalDateTime boundAt) {
     }
 
     /**
      * @param operator 后台操作人姓名；会员自己提交时为空
-     * @param snapshot 提交时的申请内容（JSON），只有提交、重新提交有
+     * @param snapshot 提交时的毕业年份和专业（JSON），只有提交、重新提交有
      */
     public record AuditLog(long id, String action, String fromStatus, String toStatus, String reason, String operator,
             String snapshot, LocalDateTime createTime) {

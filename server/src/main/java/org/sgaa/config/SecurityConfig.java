@@ -61,7 +61,7 @@ public class SecurityConfig {
 
     /**
      * 会员在修改临时密码之前，只能访问这些接口。通知也放行：微信内免密登录的会员要在站内信里看到管理员重置的临时密码，
-     * 才能用它改密（sgaa/PHASE1_REQUIREMENTS.md 3.4“重置密码”）。
+     * 才能用它改密（docs/spec/PHASE1_REQUIREMENTS.md 3.4“重置密码”）。
      */
     static final Set<String> MEMBER_ALLOWED_BEFORE_PASSWORD_CHANGE = Set.of(
             "/auth/me", "/auth/password", "/auth/logout",

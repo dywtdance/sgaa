@@ -10,18 +10,21 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.sgaa.auth.TokenRealm;
 import org.sgaa.auth.rule.CredentialRules;
 import org.sgaa.auth.rule.TempPasswords;
@@ -45,6 +48,9 @@ import org.sgaa.system.service.OperationLogService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
+import tools.jackson.databind.json.JsonMapper;
 
 class AdminMemberServiceTest {
 
@@ -61,7 +67,7 @@ class AdminMemberServiceTest {
 
     private final AdminMemberService service = new AdminMemberService(memberMapper, mock(MemberWechatMapper.class),
             auditLogMapper, mock(SysUserMapper.class), refreshTokenService, notifications, operationLog, passwordEncoder,
-            TestAuth.fixedClock());
+            TestAuth.fixedClock(), JsonMapper.builder().build());
 
     @BeforeAll
     static void initTableInfo() {
@@ -71,6 +77,59 @@ class AdminMemberServiceTest {
     @BeforeEach
     void updatesSucceed() {
         when(memberMapper.update(isNull(), any())).thenReturn(1);
+    }
+
+    @Test
+    void listAndDetailMaskContactsAndFilterHistoricalSnapshots() {
+        Member m = member("pending", null);
+        m.setGradYear(2020);
+        m.setPhone("10000000000");
+        m.setEmail("demo@example.invalid");
+        m.setStudentNo("DEMO123");
+        Page<Member> page = new Page<>(1, 20, 1);
+        page.setRecords(List.of(m));
+        when(memberMapper.selectPage(ArgumentMatchers.<Page<Member>>any(), any())).thenReturn(page);
+        var row = service.page("", null, null, 1, 20).records().getFirst();
+        assertEquals("100****0000", row.phone());
+        assertEquals("d***@example.invalid", row.email());
+
+        MemberAuditLog old = new MemberAuditLog();
+        old.setId(1L);
+        old.setSnapshot("""
+                {"gradYear":2020,"major":"示例专业","studentNo":"DEMO123","phone":"10000000000",
+                 "realName":"示例","email":"demo@example.invalid","applyNote":"私人备注","other":"未知字段"}
+                """);
+        when(memberMapper.selectById(30L)).thenReturn(m);
+        when(auditLogMapper.selectList(any())).thenReturn(List.of(old));
+        var detail = service.detail(30L);
+        assertEquals(row.phone(), detail.phone());
+        assertEquals(row.email(), detail.email());
+        assertEquals("****", detail.studentNo());
+        assertEquals("{\"gradYear\":2020,\"major\":\"示例专业\"}", detail.logs().getFirst().snapshot());
+
+        old.setSnapshot("malformed");
+        m.setPhone(null);
+        var missing = service.detail(30L);
+        assertNull(missing.phone());
+        assertNull(missing.logs().getFirst().snapshot());
+    }
+
+    @Test
+    void contactRequiresAnAuditEntryBeforeReturningPlaintext() {
+        Member m = member("approved", null);
+        m.setEmail("demo@example.invalid");
+        m.setStudentNo("DEMO123");
+        when(memberMapper.selectById(30L)).thenReturn(m);
+        var contact = service.contact(ME, 30L, CLIENT);
+        assertEquals(m.getEmail(), contact.email());
+        assertEquals(m.getStudentNo(), contact.studentNo());
+        assertFalse(contact.toString().contains(m.getEmail()));
+        verify(operationLog).record(1L, "member", "view_contact", "member", 30L, null, CLIENT);
+
+        doThrow(new IllegalStateException()).when(operationLog)
+                .record(1L, "member", "view_contact", "member", 30L, null, CLIENT);
+        assertThrows(IllegalStateException.class, () -> service.contact(ME, 30L, CLIENT));
+        assertThrows(BizException.class, () -> service.contact(ME, 99L, CLIENT));
     }
 
     @Test

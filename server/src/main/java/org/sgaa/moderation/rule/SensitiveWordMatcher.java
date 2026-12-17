@@ -10,7 +10,7 @@ import java.util.Set;
 import org.sgaa.common.text.TextRules;
 
 /**
- * 敏感词匹配：忽略英文大小写和文字中夹杂的空白（sgaa/SPEC.md 4.6 节）。移植自原型 normalizeForMatch、findSensitiveHits。
+ * 敏感词匹配：忽略英文大小写和文字中夹杂的空白（docs/spec/SPEC.md 4.6 节）。移植自原型 normalizeForMatch、findSensitiveHits。
  *
  * <p>敏感词入库前也用 {@link #normalize(String)} 处理（docs/database.md 4.5 节），这样唯一索引能挡住重复词。
  */
