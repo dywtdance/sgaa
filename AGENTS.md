@@ -1,16 +1,14 @@
 # 多 Agent 与开发者协作规范（AGENTS.md）
 
-本文档为所有参与 **sgaa-app**（SGAA 校友会网站一期正式工程，本地路径 `D:\code\sgaa-app`）开发的 AI Agent 及开发者提供统一约束，确保代码结构清晰、跨协作方修改保持一致。本文由原型仓库的 `AGENTS.md` 复制而来，按本仓库的目录结构改写了路径；规则本身不变。
+本规范适用于 SGAA 校友会网站一期正式工程的开发者与 Agent。所有路径从本仓库根目录起算。
 
 > **开工前必读**：本项目有多个 Agent 并行工作。动手前先读第 0 节，确认要改的文件是否有人在改、要写的内容应该放进哪份文档。
 
-**路径约定**：本文中写作 `sgaa/<文件>` 的，指原型仓库 `D:\code\sgaa` 下的文件（与本仓库同级目录）；不带前缀的路径都相对本仓库根目录。
-
 ## 0. 并行协作与文档规范
 
-### 0.0 原型仓库只读
+### 0.0 本地规范与原型边界
 
-`D:\code\sgaa` 里的原型（`index.html`、`styles.css`、`app.js`、`data.js`）和需求文档只作参考，**本仓库的任何工作都不得修改该目录**。发现那里的文档需要修正时，在交付说明里列出要改的文件、章节和改法，由用户决定是否修改。
+`docs/spec/` 是正式工程的需求、设计与验收依据。基线来自 `dywtdance/sgaa-prototype` 的 `a5d516e`，已按后续决策修订。原型仓库保持只读，不要求下载原型或查阅外部计划。调整约定时先登记，再修改本仓库的权威文档，随后同步实现与验证。原型本身需要修正时仍在交付中单列建议，由用户决定。
 
 ### 0.1 先读哪些文档
 
@@ -20,14 +18,15 @@
 | `README.md` | 本仓库目录结构、本地启动、部署方式 | 第一次拉取代码时 |
 | `deploy/README.md` | 测试服务器安装与本机连接方式；后端与 Nginx 的部署和发布 | 第一次搭环境、改部署、发布时 |
 | `docs/database.md` | 数据库设计约定、表关系、设计决定记录 | 写任何涉及数据的代码之前 |
-| `sgaa/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、12 个功能模块、原型数据模型 | 实现任何功能之前 |
-| `sgaa/PHASE1_REQUIREMENTS.md` | 一期相对原型的**变更**：范围、微信对接、登录与账号、通知、正式环境、备案、待确认事项 | 实现任何功能之前。与 `sgaa/SPEC.md` 冲突时以它为准 |
-| `sgaa/DESIGN.md` | 设计变量、排版标尺、组件约定、视觉底线 | 写任何界面样式之前 |
-| `sgaa/design/mobile/README.md` | 手机端版面规范：导航结构（底部五个标签：首页、照片、文章、活动、我的）、各页布局、触控与安全区、状态页；设计稿是同目录 `index.html` | 写 `web/` 页面之前 |
-| `sgaa/WALKTHROUGH.md` | 功能走查清单，可当作验收用例 | 自测与验收时 |
-| 一期开发与上线计划（Claude Doc：<https://claude.ai/artifact/9RRdLCMmbTbRqajsxheWdP>） | 技术选型、模块划分、里程碑、上线检查清单 | 排期与验收时 |
+| `docs/spec/SPEC.md` | 功能基线：角色、权限矩阵、页面清单、12 个功能模块、原型数据模型 | 实现任何功能之前 |
+| `docs/spec/PHASE1_REQUIREMENTS.md` | 一期相对原型的**变更**：范围、微信对接、登录与账号、通知、正式环境、备案、待确认事项 | 实现任何功能之前。与 `docs/spec/SPEC.md` 冲突时以它为准 |
+| `docs/spec/DESIGN.md` | 方向 A，唯一视觉规范，含等高线和四处毛玻璃 | 写任何界面样式之前 |
+| `docs/spec/design/mobile/README.md` | 手机端版面规范：导航结构（底部五个标签：首页、照片、文章、活动、我的）、各页布局、触控与安全区、状态页 | 写 `web/` 页面之前 |
+| `docs/spec/WALKTHROUGH.md` | 功能走查清单，可当作验收用例 | 自测与验收时 |
+| `docs/spec/WECHAT_TEST.md` | 测试号、回调与验收 | 联调微信时 |
+| `docs/plan/TASK_TEMPLATE.md`、`.github/pull_request_template.md` | 任务边界、逐条验收与截图 | 拆分任务、交付 PR 时 |
 
-`sgaa/SPEC.md` 开头"一期不接入任何微信能力"一句已被 `sgaa/PHASE1_REQUIREMENTS.md` 第 1 节取代。`sgaa/SPEC.md` 第 6 节二期清单中的"微信登录""模板消息"两条也已纳入一期。
+后续开发按 `docs/plan/` 中对应编号的任务单执行。一个 PR 只完成一步，覆盖该步涉及的前台、后台和后端，逐条提供验证结果。界面变更附手机端截图，CI 必须通过，不自动合并。
 
 ### 0.2 一份事实只写一处
 
@@ -35,20 +34,20 @@
 
 | 内容 | 权威出处 |
 | :--- | :--- |
-| 角色状态、权限矩阵 | `sgaa/SPEC.md` 第 2 节 |
-| 页面与链接清单 | `sgaa/SPEC.md` 第 3 节 |
-| 功能模块的交互细节 | `sgaa/SPEC.md` 第 4 节；一期有变更的部分见 `sgaa/PHASE1_REQUIREMENTS.md` 第 3 节 |
-| 设计变量、字号、组件状态 | `sgaa/DESIGN.md` 第 3 节（代码中的副本：`web/src/styles/tokens.css`、`admin/src/styles/tokens.css`） |
-| 手机端版面与导航 | `sgaa/design/mobile/README.md` |
-| 登录态（双令牌） | 一期开发与上线计划“选型 · 登录态”；本仓库的落地方式见 `README.md`“登录态” |
-| 微信对接、登录与账号、通知 | `sgaa/PHASE1_REQUIREMENTS.md` 3.3 至 3.5 节 |
-| 环境与部署、迁移 | `sgaa/PHASE1_REQUIREMENTS.md` 4.4 节；本仓库的落地方式见 `README.md` |
-| 待确认事项及其结论 | `sgaa/PHASE1_REQUIREMENTS.md` 第 7 节 |
-| 演示步骤 | `sgaa/WALKTHROUGH.md` |
+| 角色状态、权限矩阵 | `docs/spec/SPEC.md` 第 2 节 |
+| 页面与链接清单 | `docs/spec/SPEC.md` 第 3 节 |
+| 功能模块的交互细节 | `docs/spec/SPEC.md` 第 4 节；一期有变更的部分见 `docs/spec/PHASE1_REQUIREMENTS.md` 第 3 节 |
+| 设计变量、字号、组件状态 | `docs/spec/DESIGN.md` 第 3、4 节 |
+| 手机端版面与导航 | `docs/spec/design/mobile/README.md` |
+| 登录态（双令牌） | `README.md`“登录态” |
+| 微信对接、登录与账号、通知 | `docs/spec/PHASE1_REQUIREMENTS.md` 3.3 至 3.5 节 |
+| 环境与部署、迁移 | `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节；本仓库的落地方式见 `README.md` |
+| 待确认事项及其结论 | `docs/spec/PHASE1_REQUIREMENTS.md` 第 7 节 |
+| 演示步骤 | `docs/spec/WALKTHROUGH.md` |
 | 数据库表结构（逐列定义） | `server/src/main/resources/db/migration/` 下的 Flyway 脚本 |
 | 数据库设计约定、表关系与决定记录 | `docs/database.md` |
 
-发现两份文档说法不一致时：一期范围内以 `sgaa/PHASE1_REQUIREMENTS.md` 为准；需要修正原型仓库的文档时按 0.0 节处理。
+发现两份文档说法不一致时：一期范围内以 `docs/spec/PHASE1_REQUIREMENTS.md` 为准；视觉以 `docs/spec/DESIGN.md` 为准。
 
 ### 0.3 文件归属与占用登记
 
@@ -57,13 +56,13 @@
 | 文件 / 目录 | 归属 | 修改规则 |
 | :--- | :--- | :--- |
 | `server/` | 后端 | 按业务模块分包（第 2 节）；改动接口、字段、状态枚举时遵守第 5 节 |
-| `web/` | 前端（会员网站） | 版面以 `sgaa/design/mobile/README.md` 与设计稿 v2 为准；样式守住第 2 节的视觉底线 |
+| `web/` | 前端（会员网站） | 版面以 `docs/spec/design/mobile/README.md` 为准；样式守住第 2 节的视觉底线 |
 | `admin/` | 前端（管理后台） | 同上，桌面优先、手机可用 |
 | `deploy/` | 全体 | Nginx、编排、备份脚本；改前登记 |
 | `docs/` | 全体 | 工程文档；改前登记。`docs/database.md` 的表结构变更必须与新的 Flyway 脚本同时提交 |
 | `AGENTS.md` | 全体 | 只增不删既有规则；新增规则要有章节号；改前登记 |
 | `README.md` | 全体 | 只维护目录结构、快速开始和文档索引；改前登记 |
-| `D:\code\sgaa\` 下所有文件 | 原型（只读） | 见 0.0 节，不改 |
+| `docs/spec/` | 全体 | 按 0.2 节维护，原型仓库只读 |
 
 ### 0.4 正在修改的章节（占用登记）
 
@@ -71,8 +70,9 @@
 
 | 文件 | 章节 | 在改的内容 | 状态 |
 | :--- | :--- | :--- | :--- |
+| `AGENTS.md`、`README.md`、`docs/`、`deploy/`、环境配置、CI 与 PR 模板 | 规范索引、需求、设计、本机开发与验证 | 开工准备（codex/project-prep） | 已完成 |
 | `AGENTS.md`、`README.md` | 全文 | 从原型仓库复制并按 `server/`、`web/`、`admin/` 新结构改写路径 | 已完成 |
-| `AGENTS.md`、`README.md` | 0.1、0.2、0.3 节，第 3 节第 3、4 条，第 5 节 | 对齐双令牌登录态与 `design/mobile/README.md` | 已完成 |
+| `AGENTS.md`、`README.md` | 0.1、0.2、0.3 节，第 3 节第 3、4 条，第 5 节 | 对齐双令牌登录态与 `docs/spec/design/mobile/README.md` | 已完成 |
 | `docs/database.md`、`db/migration/V1`、`V2`、`AGENTS.md` 0.1 与 0.2 节、`README.md` 文档索引 | 新建 | 一期数据库设计（31 张表）与预置数据 | 已完成 |
 | `deploy/`、`application-dev.yml`、`application-prod.yml`、`README.md` 本地开发 | 新建 / 修改 | 测试服务器 Docker Compose 运行 MySQL 8.4 与 Redis 8；本机经 SSH 隧道连接 | 已完成 |
 | `deploy/README.md`、`deploy/native/`、`deploy/mysql/init/` | 新建 / 修改 | 增加直接安装 MySQL 与 Redis 的运维备用方式，与 Docker 方式等价 | 已完成 |
@@ -89,21 +89,21 @@
 | `server/` auth.captcha、auth.rule、member 与 system 的登录接口、config.SecurityConfig；`web/src`、`admin/src` 登录页与验证码组件、认证申请页；`docs/database.md` 第 1、7 节 | 新建 / 修改 / 删除 | 字符验证码换成弹窗拼图滑块：获取邮箱验证码、前台与后台登录统一使用（用户 2026-12-14 确认） | 已完成（`mvn test` 待用户在本机跑） |
 | `deploy/README.md` 第 8、9 节、`deploy/app/`（新建）、`README.md` 构建与部署 | 新建 / 修改 | 测试服务器部署后端（jar + systemd）与 Nginx，80 端口对外，供微信测试号回调（用户 2026-12-14 确认用 jar 直接运行） | 已完成（待在服务器上实际走一遍） |
 | `server/` system（服务监控）、`pom.xml`（OSHI）、`db/migration/V3`；`admin/src` 服务监控页；`docs/database.md` 第 6、7 节；`AGENTS.md` 第 2 节 | 新建 / 修改 | 后台「服务监控」页：服务器、后端进程、连接池、MySQL / Redis / 邮件状态、磁盘（用户 2026-12-14 提出） | 已完成 |
-| `docs/database.md` 第 1、7 节；`deploy/README.md` 第 1、8、9 节 | 修改 | 测试（演示）环境与正式环境按腾讯云账号完全隔离；所有环境的图片都存 COS，测试与正式各用自己账号下的桶，对象键不加前缀（用户 2026-12-14 确认） | 已完成 |
+| `docs/database.md` 第 1、7 节；`deploy/README.md` 第 1、8、9 节 | 修改 | 测试（演示）环境与正式环境按腾讯云账号完全隔离；图片最终使用独立 COS 桶，过渡期见 `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节 | 已完成 |
 | `server/` wechat（配置、回调、access_token、推送处理）、common.crypto、config（CryptoConfig、SecurityConfig）、`db/migration/V4`、`application-*.yml`；`admin/src` 微信配置页；`README.md`、`deploy/` 环境变量；`docs/database.md` 第 2、4.7、6、7 节 | 新建 / 修改 | M1-5 第一批：微信参数加密存库与后台配置页、回调接口、access_token 缓存、关注 / 取关处理 | 已完成（`mvn test` 待用户在本机跑） |
 
 ### 0.5 写文档的约定
 
 * **每份文档开头写明用途**：一句话说明它负责什么、不负责什么、和哪些文档相关。
 * **章节编号保持稳定**：其他文档通过"文件名 + 章节号"引用，新增内容排在末尾或用新编号，不要插入中间导致编号后移。
-* **区分状态**：用"已确认""建议""待补充"三种标记，含义与 `sgaa/PHASE1_REQUIREMENTS.md` 开头一致。没有用户明确答复的内容不能写成"已确认"。
+* **区分状态**：用"已确认""建议""待补充"三种标记，含义与 `docs/spec/PHASE1_REQUIREMENTS.md` 开头一致。没有用户明确答复的内容不能写成"已确认"。
 * **结论要有来处**：写"已确认"时，能对应到用户的明确答复；写外部事实（价格、政策、接口限制）时附官方链接和查询日期。
 * **示例数据标明来源**：文档里出现的姓名、手机号、邮箱要么取自原型演示数据，要么明显是虚构的，不要混入真实个人信息。
 * **新建文档必须登记**：在 `README.md` 的文档索引表加一行，在 0.1 节按需加一行。没有登记的文档等于不存在。
 
 ## 1. 当前阶段定位与核心约束
 
-> **阶段说明**：原型已经评审通过，本仓库是一期正式工程，需求见 `sgaa/PHASE1_REQUIREMENTS.md`。原型的 `file://` 直接打开、禁用 ES Module、禁用构建工具等约束**只适用于原型仓库**，不适用于本仓库。
+> **阶段说明**：原型已经评审通过，本仓库是一期正式工程，需求见 `docs/spec/PHASE1_REQUIREMENTS.md`。原型的 `file://` 直接打开、禁用 ES Module、禁用构建工具等约束**只适用于原型仓库**，不适用于本仓库。
 
 * **技术栈（已确认）**：
   * `server/`：JDK 21 + Spring Boot 4.x + MyBatis-Plus（`mybatis-plus-spring-boot4-starter`）+ MySQL 8 + Redis，Flyway 管理表结构。
@@ -121,13 +121,13 @@
   * **Lombok 使用约定**（配置见 `server/lombok.config`）：实体用 `@Getter` `@Setter`，**不用 `@Data`**（它生成的 `toString` 会把密码哈希、令牌哈希打进日志，`equals`/`hashCode` 基于可变字段也容易出错）；Service 等 Spring Bean 用 `@RequiredArgsConstructor` 做构造器注入，字段声明为 `private final`；需要日志的类用 `@Slf4j`。DTO 优先用 Java `record`。
   * 接口统一返回 `common.ApiResponse`，出错抛 `common.BizException`（错误码见 `common.ErrorCode`），由 `common.GlobalExceptionHandler` 转成 HTTP 状态码；不要在 Controller 里自己 try-catch 拼错误返回。
   * **权限判定集中在后端一处**，取代原型的 `getEffectiveRole()`、`canInteract()`、`isAdmin()`。不得在单个接口里写死角色判断绕过会员审核状态。
-  * 业务规则（手机号校验、毕业年份范围、热度分公式、CSV 转义、敏感词匹配等）以 `sgaa/SPEC.md` 第 4 节和 `sgaa/PHASE1_REQUIREMENTS.md` 第 3 节为准，`sgaa/app.js` 只作参考；先写成测试用例，再写实现。
+  * 业务规则（手机号校验、毕业年份范围、热度分公式、CSV 转义、敏感词匹配等）以 `docs/spec/SPEC.md` 第 4 节和 `docs/spec/PHASE1_REQUIREMENTS.md` 第 3 节为准；先写成测试用例，再写实现。
   * 表结构变更只能新增 Flyway 脚本，已执行过的脚本不得修改。
 * **`web/` 与 `admin/`**：
   * 只调用后端接口，不在前端保存业务数据；前端的权限判断只用于控制显示。
   * 请求统一走 `src/api/` 的封装；图片等文件地址由后端返回，前端不拼接存储路径。
-  * 统一复用 `src/styles/tokens.css` 中的设计变量（画布底色 `--bg-page: #f6f5f4`、主强调色 `--accent: #d7191a`、正文字色 `--text-primary: #1c1919`、达标辅助色 `--text-muted: #696363` 等），视觉理念见 `sgaa/DESIGN.md`。
-  * 可以沿用既有风格，也可以提出新的设计表达；但需守住无 `< 13px` 正文/UI 字号、WCAG AA 对比度（`>= 4.5:1`）、禁用 `transition: all`、兼容 `prefers-reduced-motion` 以及"标题直出开篇、少用嵌套卡片与装饰胶囊"的公共底线。重大视觉调整按 0.0 节提出对 `sgaa/DESIGN.md` 的修改建议。
+  * **视觉定稿为方向 A，以 `docs/spec/DESIGN.md` 为准**。组件复用两端各自的 `src/styles/tokens.css`。现有变量仍为旧版，后续样式任务按规范同步。
+  * 守住无 `< 13px` 正文/UI 字号、WCAG AA 对比度（`>= 4.5:1`）、禁用 `transition: all`、兼容 `prefers-reduced-motion` 以及"标题直出开篇、少用嵌套卡片与装饰胶囊"的公共底线。重大视觉调整须先确认并更新规范。
 
 ## 3. 安全与业务规则底线
 
@@ -142,7 +142,7 @@
    * 新注册用户默认状态为 `pending`，未批准前有效角色必须为 `pending`，禁止发表评论或留言。
    * 第一期互动采用**认证即发 + 先发后管**：认证会员（`approved`）与管理员新发表的文章评论、留言板主留言及留言评论，初始状态为 `approved`（立即公开展示）；管理员后台保留将任意留言/评论设为 `hidden`（下架隐藏）或恢复 `approved` 的权限。
    * **文章浏览量、点赞与收藏**：游客可浏览文章（累计浏览量），但**点赞与收藏仅限认证会员与管理员**；游客或 `pending` 用户点击点赞/收藏时，前端跳转校友认证页，后端拒绝请求。
-   * **系统通知与管理员审核通知**：注册申请提交后自动为管理员生成审核通知；审批结果与内容下架同步推送个人通知；全站系统公告面向所有角色可见。一期通知渠道与模板消息见 `sgaa/PHASE1_REQUIREMENTS.md` 3.5 节。
+   * **系统通知与管理员审核通知**：注册申请提交后自动为管理员生成审核通知；审批结果与内容下架同步推送个人通知；全站系统公告面向所有角色可见。一期通知渠道与模板消息见 `docs/spec/PHASE1_REQUIREMENTS.md` 3.5 节。
    * **活动栏目与报名权限**：未认证用户可浏览已发布活动，但报名必须跳转认证页、后端拒绝；认证会员报名时必须校验剩余名额（`capacity > 0` 时不得超额，名额在数据库条件更新或行锁中扣减）；管理员后台可配置首页滚动消息条 / Banner 及活动"显示在首页"开关。
    * 未上架（`unpublished`）的照片/文章与已下架（`hidden` / `rejected`）的留言/评论，不得出现在非管理员可访问的任何接口返回中。
 3. **登录态（双令牌）**：
@@ -156,7 +156,7 @@
    * 原有的 XSS 转义与富文本白名单照常执行，作为第二层防护。
 4. **多端响应式适配**：
    * `web/` 手机优先，`admin/` 桌面优先，两者都要兼顾桌面端（`>= 1024px`）、平板端（`681px–1023px`）与移动端（`<= 680px`），避免固定宽度导致小屏横向滚动或按钮遮挡；手机端 360px 宽不得出现横向滚动。
-   * 手机端底部标签栏、顶部栏、44px 触控热区与安全区按 `sgaa/design/mobile/README.md` 执行。
+   * 手机端底部标签栏、顶部栏、44px 触控热区与安全区按 `docs/spec/design/mobile/README.md` 执行。
 
 ## 4. 变更后的最低验证要求
 
@@ -164,21 +164,21 @@
 
 1. `server/`：`mvn -f server/pom.xml test` 通过；新增或修改的业务规则、权限判定有对应测试用例。
 2. `web/`、`admin/`：在对应目录执行 `npm run type-check` 与 `npm run build`，均返回退出码 `0`。
-3. 若新增/变更页面与交互样式，核对 `sgaa/DESIGN.md` 中的底线（无 `transition: all`、无 `< 13px` UI 字体、保留 `prefers-reduced-motion` 及三端响应式断点）。
+3. 若新增/变更页面与交互样式，核对 `docs/spec/DESIGN.md` 中的底线（无 `transition: all`、无 `< 13px` UI 字体、保留 `prefers-reduced-motion` 及三端响应式断点）。
 4. 若改动了 Nginx 路由、端口、环境变量或部署方式，同步更新 `README.md` 与 `deploy/`。
-5. 若新增了角色、字段、视觉方向或演示步骤，需要更新 `sgaa/` 下的文档时，按 0.0 节在交付说明里列出。
+5. 若新增了角色、字段、视觉方向或演示步骤，同步更新 `docs/spec/` 下对应文档。
 
 ---
 
 ## 5. 正式工程的额外要求（一期开发）
 
-以下约束适用于本仓库全部代码。技术方案详见 `sgaa/PHASE1_REQUIREMENTS.md` 第 4 节与一期开发计划。
+以下约束适用于本仓库全部代码。技术方案详见 `docs/spec/PHASE1_REQUIREMENTS.md` 第 4 节。
 
-* **工程位置**：本仓库 `D:\code\sgaa-app`，远程 `git@github.com:dywtdance/sgaa.git`，目录结构见 `README.md`。不往原型仓库里加任何正式工程代码。
+* **工程位置**：本仓库 `.`，远程 `git@github.com:dywtdance/sgaa.git`，目录结构见 `README.md`。不往原型仓库里加任何正式工程代码。
 * **权限判定只在后端**：原型的 `getEffectiveRole()`、`canInteract()`、`isAdmin()` 是前端判定，正式版必须由后端接口校验，前端判定只用于控制显示。第 3 节第 2、3 条列出的所有"不得出现""仅限""必须跳转"规则，都要有对应的后端校验和测试用例。
 * **XSS**：`escapeHtml()` 与 `sanitizeRichHtml()` 的白名单逻辑要在后端再实现一次，保存前清洗，不能只信任前端。
-* **接口变更同步文档**：新增或修改接口、字段、状态枚举时，同步更新本仓库的接口说明；涉及 `sgaa/SPEC.md` 第 7 节数据模型或 `sgaa/PHASE1_REQUIREMENTS.md` 的，按 0.0 节提出修改建议。
-* **两套环境，只换配置不换代码**：开发期在个人测试服务器（公网 IP）上用微信测试号联调，之后迁移到单位的正式服务器并用正式服务号。任何与环境相关的内容（IP、域名、AppID、密钥、存储方式）都放在 `server/src/main/resources/application-dev.yml` / `application-prod.yml`，值一律从环境变量读取；代码和文档的示例中不得出现真实的密钥。微信相关功能用测试号开发和测试，不要因为正式服务号还没下来而搁置。背景与共识见 `sgaa/PHASE1_REQUIREMENTS.md` 4.4 节开头。
+* **接口变更同步文档**：新增或修改接口、字段、状态枚举时，同步更新本仓库的接口说明；涉及 `docs/spec/SPEC.md` 第 7 节数据模型或 `docs/spec/PHASE1_REQUIREMENTS.md` 的，按 0.0 节同步修订。
+* **两套环境，只换配置不换代码**：开发期在个人测试服务器（公网 IP）上用微信测试号联调，之后迁移到单位的正式服务器并用正式服务号。显式选择运行环境。部署密钥只从环境变量注入，公众号运行参数由后台维护，敏感字段按 `docs/database.md` 4.7 节加密。禁止提交真实参数。微信相关功能用测试号开发和测试，不要因为正式服务号还没下来而搁置。背景与共识见 `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节开头。
 * **仓库是公开的**：远程仓库对所有人可见。`.env`、证书、私钥、`application-local.yml` 已在 `.gitignore` 中排除；提交前检查 diff，不要把密钥、服务器 IP、真实个人信息提交进来。
 * **测试数据**：开发、联调、截图、文档里一律使用虚构数据。不要把校友会预览时录入的真实个人信息复制到正式环境以外的任何地方，也不要写进文档、测试用例或提交记录。
 

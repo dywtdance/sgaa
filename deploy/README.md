@@ -5,6 +5,8 @@
 
 ## 1. 整体安排
 
+仅需本机开发时，使用 [根目录快速开始](../README.md#本地开发) 和 `docker-compose.dev.yml`。本目录的编排、环境文件与根目录相互独立。服务器不加载本机演示 SQL。图片存储按 [一期需求](../docs/spec/PHASE1_REQUIREMENTS.md) 第 4.4 节执行。测试期没有备案域名时，Nginx 从 `/srv/sgaa/uploads/` 提供 `/uploads/`，切换 COS 并核验图片后再停用该路径。
+
 本文的服务器是**测试环境**（也作演示环境），在开发者个人的腾讯云账号下，只放虚构数据。正式环境由客户单位的账号另开服务器、域名、备案和存储桶，与测试环境完全隔离，只共用代码（`docs/database.md` 第 7 节 2026-12-14），准备清单见第 9 节。
 
 | 用途 | MySQL 库与账号 | Redis 库号 | 谁在用 |
@@ -55,7 +57,7 @@ for i in 1 2 3 4; do openssl rand -hex 24; done   # 生成 4 个密码，分别�
 vi .env
 ```
 
-以后仓库有更新，在 `/srv/sgaa/app` 下执行 `git pull` 即可。GitHub 拉不下来时，可以在 Windows 上用 `scp -r D:\code\sgaa-app\deploy root@<IP>:/srv/sgaa/app/` 直接拷过去。
+以后仓库有更新，在 `/srv/sgaa/app` 下执行 `git pull` 即可。GitHub 拉不下来时，可以在 Windows 上用 `scp -r ./deploy root@<IP>:/srv/sgaa/app/` 直接拷过去。
 
 **`.env` 里的 4 个密码另外保存一份**（比如密码管理器）。本机开发要用其中的 `SGAA_DEV_DB_PASSWORD` 和 `REDIS_PASSWORD`。
 
@@ -221,10 +223,11 @@ ssh -N -L 3306:127.0.0.1:3306 -L 6379:127.0.0.1:6379 root@<服务器IP>
 
 本机如果已经有程序占用 3306 或 6379，把左边的端口换掉（如 `-L 13306:127.0.0.1:3306`），并相应设置 `DB_URL`、`REDIS_PORT`。
 
-然后启动后端。`application-dev.yml` 的默认值就是连 `127.0.0.1:3306/sgaa_dev` 和 Redis 1 号库，只需传入两个密码：
+然后启动后端。`application-dev.yml` 的默认值就是连 `127.0.0.1:3306/sgaa_dev` 和 Redis 1 号库，先按根目录 README 配好两把 JWT 密钥和 `SGAA_SECRET_KEY`，在同一窗口显式指定环境与隧道密码。
 
 ```powershell
-cd D:\code\sgaa-app\server
+Set-Location server
+$env:SPRING_PROFILES_ACTIVE="dev"
 $env:DB_PASSWORD="<SGAA_DEV_DB_PASSWORD>"; $env:REDIS_PASSWORD="<REDIS_PASSWORD>"; mvn spring-boot:run
 ```
 
@@ -358,7 +361,7 @@ nginx -t && systemctl reload nginx
 在本机 PowerShell 里执行，构建后端和两个前端并上传，然后重启后端（要求第 7 节的密钥登录已经配好）：
 
 ```powershell
-cd D:\code\sgaa-app
+# 从仓库根目录执行
 .\deploy\app\publish.ps1 -Server root@<服务器IP>
 ```
 
@@ -425,6 +428,6 @@ ss -lntp | grep -E ':80 |:8080 '             # 8080 只应出现 127.0.0.1，80 
 
 其他：
 
-* 微信测试号的接口配置地址与 Token：M1-5 接入微信时填写（测试号要求 80 或 443 端口，第 8 节已满足）
+* 按 [微信测试号联调步骤](../docs/spec/WECHAT_TEST.md) 设置接口地址、Token 和两个域名栏
 * 数据库每日备份：加密后上传 COS，保留 30 天（M5）
 * 正式服务器迁移手册、HTTPS 与正式域名（M5、M6）

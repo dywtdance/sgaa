@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: server/pom.xml
+      - run: mvn -B -ntp -f server/pom.xml test
+
+  frontend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      # Lockfiles use a regional mirror. Resolve the same integrity-pinned tarballs from npm on CI.
+      - run: npm ci --replace-registry-host=always --no-audit --no-fund
+      - run: npm run build
+
+  dev-stack:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.dev.yml
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check local services and repeatable demo import
+        run: |
+          set -euo pipefail
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          export DB_PASSWORD="$(openssl rand -hex 24)"
+          export REDIS_PASSWORD="$(openssl rand -hex 24)"
+          docker compose up -d --wait --wait-timeout 120
+          docker compose exec -T redis redis-cli ping | grep -qx PONG
+          run_mysql() {
+            docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -N -B -u "$MYSQL_USER" "$MYSQL_DATABASE"'
+          }
+          ls server/src/main/resources/db/migration/V*.sql | sort -V | xargs cat | run_mysql
+          for pass in 1 2; do
+            run_mysql < deploy/dev/demo.sql
+            for table in article event notification; do
+              test "$(echo "SELECT COUNT(*) FROM $table WHERE title LIKE '【演示】%';" | run_mysql)" = 1
+            done
+          done

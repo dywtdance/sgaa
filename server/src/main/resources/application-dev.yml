@@ -1,17 +1,17 @@
 # 测试环境（个人测试服务器，公网 IP，微信测试号）。
-# 默认值对应“本机开发”：经 SSH 隧道连测试服务器上的 sgaa_dev 库与 Redis 1 号库（deploy/README.md 第 6 节），
-# 只需传入 DB_PASSWORD、REDIS_PASSWORD。部署在测试服务器上的后端用环境变量改连 sgaa_test 与 Redis 0 号库。
+# 本机 Compose 或 SSH 隧道使用 sgaa_dev 与 Redis 1，测试站点使用 sgaa_test 与 Redis 0。
+# 两种方式都须显式设置 dev 和各自的密钥（根目录 README.md）。
 # allowPublicKeyRetrieval：MySQL 8.4 默认 caching_sha2_password，不走 SSL 时需要它；链路已由 SSH 隧道或本机回环保护。
 spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/sgaa_dev?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${DB_USERNAME:sgaa_dev}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD}
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      password: ${REDIS_PASSWORD}
       database: ${REDIS_DATABASE:1}
   # 邮件（邮箱验证码）。开发测试期用个人邮箱的 SMTP 授权码（不是邮箱登录密码），只从环境变量读取。
   # 不配 MAIL_HOST 时后端照常启动，只是发不出验证码：申请页提示“邮件服务未配置”
@@ -29,21 +29,20 @@ sgaa:
     # 测试服务器只有 http（公网 IP），Secure Cookie 在 http 下不会被浏览器保存，所以测试环境关闭
     cookie-secure: ${SGAA_COOKIE_SECURE:false}
     # 测试环境专用密钥（至少 32 字节随机串，前后台不同），只从环境变量读取。
-    # 本机开发可以不配：启动时临时生成随机密钥并告警，重启后前端会自动换新令牌
     member:
-      jwt-secret: ${SGAA_JWT_SECRET:}
+      jwt-secret: ${SGAA_JWT_SECRET}
     admin:
-      jwt-secret: ${SGAA_ADMIN_JWT_SECRET:}
+      jwt-secret: ${SGAA_ADMIN_JWT_SECRET}
   # 站点对外地址，用于拼接分享链接、微信回调等；测试环境为 http://<公网IP>
   public-base-url: ${SGAA_PUBLIC_BASE_URL:http://localhost:5173}
+  # 测试期未有备案域名时由 Nginx 提供本地图片，COS 切换见一期需求 4.4 节。
   storage:
     type: local
     local:
       root-dir: ${SGAA_UPLOAD_DIR:./uploads}
       public-url-prefix: ${SGAA_UPLOAD_URL_PREFIX:/uploads}
   # 加密数据库里的密钥类配置（微信 AppSecret 等，common.crypto.SecretCipher）。测试与正式各一把，只从环境变量读取。
-  # 本机开发可以不配，此时后台「微信配置」不能保存密钥
-  secret-key: ${SGAA_SECRET_KEY:}
+  secret-key: ${SGAA_SECRET_KEY}
   wechat:
     # 公众号参数（AppID、AppSecret、Token 等）存数据库，在后台「微信配置」里填，不用环境变量。
     # 微信测试号接通前，用接口模拟“扫码关联微信”走通认证申请（wechat.controller.DevWechatController）。

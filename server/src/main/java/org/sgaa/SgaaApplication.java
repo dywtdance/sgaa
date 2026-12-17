@@ -21,6 +21,24 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 public class SgaaApplication {
 
     public static void main(String[] args) {
+        // 在 Flyway 或其他外部连接初始化前拒绝缺失的环境配置，避免误连或退回临时密钥。
+        String profile = System.getenv("SPRING_PROFILES_ACTIVE");
+        if (!"dev".equals(profile) && !"prod".equals(profile)) {
+            throw new IllegalStateException("请设置 SPRING_PROFILES_ACTIVE 为 dev 或 prod");
+        }
+        requireSecrets("DB_PASSWORD", "REDIS_PASSWORD", "SGAA_JWT_SECRET", "SGAA_ADMIN_JWT_SECRET", "SGAA_SECRET_KEY");
+        if ("prod".equals(profile)) {
+            requireSecrets("MAIL_PASSWORD", "COS_SECRET_ID", "COS_SECRET_KEY");
+        }
         SpringApplication.run(SgaaApplication.class, args);
+    }
+
+    private static void requireSecrets(String... names) {
+        for (String name : names) {
+            String value = System.getenv(name);
+            if (value == null || value.isBlank()) {
+                throw new IllegalStateException("未配置环境变量 " + name);
+            }
+        }
     }
 }
