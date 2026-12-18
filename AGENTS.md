@@ -71,6 +71,7 @@
 
 | 文件 | 章节 | 在改的内容 | 状态 |
 | :--- | :--- | :--- | :--- |
+| `server/`（`site`、`article`、`event`、`config`）、`web/`（首页与组件）、`AGENTS.md`、`docs/plan/08-home.md` 与截图 | 第 08 步 | 首页聚合接口、方向 A 首页与多端验收（feat/home） | 已完成 |
 | `server/` 活动、CSV 与安全配置、`web/` 与 `admin/` 活动页、`docs/database.md` 4.4、`docs/plan/07-events.md` 与截图 | 第 07 步 | 活动、报名、名单、签到与导出（feat/events） | 已完成 |
 | `server/`（`common.file`、`photo`、`config`）、`web/`（照片墙）、`admin/`（照片管理）、`AGENTS.md`、`docs/` | 第 06 步：照片墙与 EXIF 方向矫正/脱敏 | 第 06 步照片墙（feat/photos） | 已完成 |
 | `server/`（`site`）、`admin/`（分类与站点设置）、`AGENTS.md`、`docs/` | 第 04 步：后台分类管理与站点设置 | 第 04 步后台内容基础（feat/site-settings） | 已完成 |
