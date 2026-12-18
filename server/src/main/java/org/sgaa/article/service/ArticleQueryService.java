@@ -132,6 +132,19 @@ public class ArticleQueryService {
         return article;
     }
 
+    /** 按指定顺序返回已上架文章卡片（个人中心「我的收藏」复用，过滤未上架文章）。 */
+    public List<ArticleDto.Card> cardsByIds(List<Long> orderedIds) {
+        if (orderedIds == null || orderedIds.isEmpty()) {
+            return List.of();
+        }
+        List<Article> rows = articles.selectList(listColumns()
+                .in(Article::getId, orderedIds)
+                .eq(Article::getStatus, ArticleRules.STATUS_PUBLISHED));
+        Map<Long, Article> byId = rows.stream().collect(Collectors.toMap(Article::getId, Function.identity()));
+        List<Article> ordered = orderedIds.stream().map(byId::get).filter(Objects::nonNull).toList();
+        return toCards(ordered);
+    }
+
     /** 列表、卡片用的列：除正文外的全部列（正文可能很长，只在详情读取）。 */
     private static LambdaQueryWrapper<Article> listColumns() {
         return new LambdaQueryWrapper<Article>().select(Article.class, f -> !"content_html".equals(f.getColumn()));

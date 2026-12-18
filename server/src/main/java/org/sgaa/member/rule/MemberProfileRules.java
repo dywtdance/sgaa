@@ -1,5 +1,6 @@
 package org.sgaa.member.rule;
 
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.sgaa.common.text.TextRules;
@@ -54,8 +55,16 @@ public final class MemberProfileRules {
     }
 
     public static final int MAJOR_MAX = 64;
+    public static final int NICKNAME_MAX = 32;
+    public static final int BIO_MAX = 500;
     public static final int RECOMMENDER_MAX = 20;
     public static final int APPLY_NOTE_MAX = 500;
+
+    /** 个人中心资料编辑允许提交的字段（SPEC 4.8）。 */
+    public static final Set<String> EDITABLE_PROFILE_FIELDS = Set.of("nickname", "major", "phone", "bio");
+
+    /** 明确只读的身份字段：提交时直接提示联系秘书处（SPEC 4.8）。 */
+    public static final Set<String> READONLY_IDENTITY_FIELDS = Set.of("realName", "gradYear", "real_name", "grad_year");
 
     /**
      * 认证申请资料（首次提交与重新提交共用），按表单顺序检查，返回第一处不通过的提示；全部通过返回 null。
@@ -120,6 +129,56 @@ public final class MemberProfileRules {
         }
         if (!isEmail(email)) {
             return "请输入有效的邮箱地址";
+        }
+        return null;
+    }
+
+    /**
+     * 检查资料编辑请求体中的字段名，拒绝任何只读或未授权字段（SPEC 4.8：姓名与毕业年份只读）。
+     *
+     * @return 不通过时的提示文字；全部合法返回 null
+     */
+    public static String checkAllowedProfileFields(Set<String> fieldNames) {
+        if (fieldNames == null) {
+            return null;
+        }
+        for (String name : fieldNames) {
+            if (READONLY_IDENTITY_FIELDS.contains(name)) {
+                return "姓名与毕业年份只读，如需修改请联系秘书处";
+            }
+            if (!EDITABLE_PROFILE_FIELDS.contains(name)) {
+                return "包含不允许修改的只读字段：" + name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 个人中心资料编辑字段校验（SPEC 4.8）：昵称（可选，填了须 1–32 字）、院系专业（必填，1–64 字）、
+     * 手机号（选填，11 位中国大陆手机号）、个人简介（选填，最多 500 字）。
+     */
+    public static String checkProfileEdit(String nickname, String major, String phone, String bio) {
+        if (nickname != null) {
+            int nickLen = TextRules.length(TextRules.trim(nickname));
+            if (nickLen == 0) {
+                return "请填写昵称";
+            }
+            if (nickLen > NICKNAME_MAX) {
+                return "昵称最多 " + NICKNAME_MAX + " 个字";
+            }
+        }
+        int majorLen = TextRules.length(TextRules.trim(major));
+        if (majorLen == 0) {
+            return "请填写院系专业";
+        }
+        if (majorLen > MAJOR_MAX) {
+            return "院系专业最多 " + MAJOR_MAX + " 个字";
+        }
+        if (!TextRules.isBlank(phone) && !isMainlandPhone(phone)) {
+            return "请输入 11 位中国大陆手机号";
+        }
+        if (TextRules.length(TextRules.trim(bio)) > BIO_MAX) {
+            return "个人简介最多 " + BIO_MAX + " 个字";
         }
         return null;
     }

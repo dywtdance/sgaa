@@ -25,6 +25,15 @@ export function checkMajor(v: string): string | true {
   return len(v) <= 64 ? true : '院系专业最多 64 个字'
 }
 
+export function checkNickname(v: string): string | true {
+  if (!len(v)) return '请填写昵称'
+  return len(v) <= 32 ? true : '昵称最多 32 个字'
+}
+
+export function checkBio(v: string): string | true {
+  return len(v) <= 500 ? true : '个人简介最多 500 个字'
+}
+
 export function checkStudentNo(v: string): string | true {
   return !v.trim() || STUDENT_NO.test(v.trim()) ? true : '学号为 1–20 位字母或数字'
 }

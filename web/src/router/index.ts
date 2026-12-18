@@ -8,6 +8,8 @@ declare module 'vue-router' {
     tabbar?: boolean
     /** 需要登录 */
     auth?: boolean
+    /** 仅认证会员可访问（SPEC 2.3：待审核、已驳回、已停用不可进入个人记录与资料编辑） */
+    approvedOnly?: boolean
   }
 }
 
@@ -32,13 +34,20 @@ const router = createRouter({
     { path: '/event/:id(\\d+)', name: 'event-detail', component: () => import('@/views/events/EventDetailView.vue'), meta: { title: '活动详情' } },
     { path: '/guestbook', name: 'guestbook', component: () => import('@/views/GuestbookView.vue'), meta: { title: '留言板' } },
     { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { title: '我的', tabbar: true } },
+    { path: '/me/registrations', name: 'my-registrations', component: () => import('@/views/me/MyRegistrationsView.vue'), meta: { title: '我的报名', auth: true, approvedOnly: true } },
+    { path: '/me/favorites', name: 'my-favorites', component: () => import('@/views/me/MyFavoritesView.vue'), meta: { title: '我的收藏', auth: true, approvedOnly: true } },
+    { path: '/me/contents', name: 'my-contents', component: () => import('@/views/me/MyContentsView.vue'), meta: { title: '我的留言与评论', auth: true, approvedOnly: true } },
+    { path: '/me/profile', name: 'my-profile', component: () => import('@/views/me/ProfileEditView.vue'), meta: { title: '资料编辑', auth: true, approvedOnly: true } },
     { path: '/me/password', name: 'change-password', component: () => import('@/views/ChangePasswordView.vue'), meta: { title: '修改密码', auth: true } },
     { path: '/me/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { title: '我的通知', auth: true } },
+    { path: '/about', name: 'about', component: () => import('@/views/site/AboutView.vue'), meta: { title: '关于我们' } },
+    { path: '/join', name: 'join', component: () => import('@/views/site/JoinView.vue'), meta: { title: '加入我们' } },
+    { path: '/contact', name: 'contact', component: () => import('@/views/site/ContactView.vue'), meta: { title: '联系我们' } },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登录' } },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('@/views/ForgotPasswordView.vue'), meta: { title: '找回密码' } },
     { path: '/apply', name: 'apply', component: () => import('@/views/ApplyView.vue'), meta: { title: '校友认证' } },
-    { path: '/privacy', name: 'privacy', component: placeholder, meta: { title: '隐私政策' } },
-    { path: '/:pathMatch(.*)*', name: 'not-found', component: placeholder, meta: { title: '页面不存在' } },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/site/PrivacyView.vue'), meta: { title: '隐私政策' } },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/site/NotFoundView.vue'), meta: { title: '页面不存在' } },
   ],
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
 })
@@ -51,6 +60,10 @@ router.beforeEach(async (to) => {
   // 临时密码：后端在改密前只放行少数接口，前端也只放行改密页和通知页（微信内免密登录的会员要从站内信里看临时密码）
   if (auth.me?.mustChangePassword && to.name !== 'change-password' && to.name !== 'notifications') {
     return { name: 'change-password' }
+  }
+  if (to.meta.approvedOnly && auth.loggedIn && !auth.approved) {
+    await auth.loadMe().catch(() => {})
+    if (!auth.approved) return { name: 'me' }
   }
   return true
 })

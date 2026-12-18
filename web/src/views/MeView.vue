@@ -1,32 +1,60 @@
 <script setup lang="ts">
-// 我的（sgaa/design/mobile/README.md 5.5）。本期先做身份区、认证状态卡片、我的通知、修改密码与退出；
-// 我的报名、收藏、留言等入口随对应功能上线。“我的通知”的未读数与顶栏铃铛是同一份。
-// 每次进入本页重新读取账号信息：审核通过、驳回、停用后，状态卡片要跟着变，不能停在登录时的状态。
-import { computed, onMounted } from 'vue'
+// 我的（docs/spec/design/mobile/README.md 5.5；SPEC 4.8）：
+// 身份区 + 认证状态卡片 + 三格数据概览（已认证会员）+ 三组入口（我的记录 / 账号与资料 / 关于与条款）。
+// 每次进入本页重新读取账号信息与汇总数：审核通过、驳回、停用或新增报名/收藏/留言后立即同步。
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Cell, CellGroup, showConfirmDialog } from 'vant'
+import { meApi, type MeSummary } from '@/api/me'
+import { siteApi } from '@/api/site'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
 const auth = useAuthStore()
 const notifications = useNotificationStore()
-const unreadText = computed(() => (notifications.unread > 0 ? `${notifications.unread} 条未读` : ''))
 const router = useRouter()
 
-onMounted(() => {
-  if (auth.loggedIn) auth.loadMe().catch(() => {
-    // 取不到就先显示已有的信息，下次进入再取
-  })
-})
+const summary = ref<MeSummary | null>(null)
+const secretaryEmail = ref('')
+
+const unreadText = computed(() => (notifications.unread > 0 ? `${notifications.unread} 条未读` : ''))
+const regCountText = computed(() => (summary.value ? `${summary.value.registrationCount}` : ''))
+const favCountText = computed(() => (summary.value ? `${summary.value.favoriteCount}` : ''))
+const contentCountText = computed(() => (summary.value ? `${summary.value.contentCount}` : ''))
+
+async function refresh() {
+  siteApi.brandCached().then((b) => {
+    secretaryEmail.value = b.secretaryEmail
+  }).catch(() => {})
+
+  if (auth.loggedIn) {
+    await auth.loadMe().catch(() => {
+      // 取不到就先显示已有的信息，下次进入再取
+    })
+  }
+  if (auth.approved) {
+    summary.value = await meApi.summary().catch(() => null)
+  } else {
+    summary.value = null
+  }
+}
+
+onMounted(refresh)
 
 const statusCard = computed(() => {
   switch (auth.me?.status) {
     case 'pending':
-      return { tone: 'info', title: '认证审核中', text: '秘书处审核后会通知你。审核通过前，报名、点赞、收藏和留言暂不可用。' }
+      return { tone: 'info', title: '认证审核中', text: '秘书处审核后会通知你。审核通过前，报名、点赞、收藏、留言与个人记录暂不可用。' }
     case 'rejected':
       return { tone: 'warn', title: '认证申请未通过', text: auth.me.rejectReason ? `原因：${auth.me.rejectReason}` : '' }
     case 'disabled':
-      return { tone: 'off', title: '账号已停用', text: '如有疑问，请联系秘书处。' }
+      return {
+        tone: 'off',
+        title: '账号已停用',
+        text: secretaryEmail.value
+          ? `账号已停用，如有疑问请联系秘书处：${secretaryEmail.value}`
+          : '账号已停用，如有疑问请联系秘书处。',
+      }
     default:
       return null
   }
@@ -39,16 +67,20 @@ async function logout() {
     return
   }
   await auth.logout()
+  summary.value = null
   await router.replace('/')
 }
 </script>
 
 <template>
-  <div class="me">
+  <div class="container me">
     <section class="me__identity">
       <div class="me__avatar" aria-hidden="true">{{ (auth.me?.nickname ?? '游').slice(0, 1) }}</div>
       <div v-if="auth.me" class="me__who">
-        <h1 class="me__name">{{ auth.me.nickname }}</h1>
+        <div class="me__name-row">
+          <h1 class="me__name">{{ auth.me.nickname }}</h1>
+          <span v-if="auth.approved" class="me__badge">已认证校友</span>
+        </div>
         <p class="me__meta">{{ auth.me.gradYear }} 届 · {{ auth.me.major }}</p>
         <p class="me__meta">{{ auth.me.wechatBound ? '已关联微信' : '未关联微信' }}</p>
       </div>
@@ -64,31 +96,89 @@ async function logout() {
       <Button v-if="auth.me?.status === 'rejected'" size="small" type="primary" to="/apply">修改资料重新提交</Button>
     </section>
 
+    <!-- 已认证会员：三格等分数据概览（design/mobile/README.md 5.5） -->
+    <section v-if="auth.approved" class="me__stats" aria-label="个人数据概览">
+      <RouterLink to="/me/registrations" class="stat-tile">
+        <span class="stat-tile__num">{{ summary ? summary.registrationCount : '–' }}</span>
+        <span class="stat-tile__label">我的报名</span>
+      </RouterLink>
+      <RouterLink to="/me/favorites" class="stat-tile">
+        <span class="stat-tile__num">{{ summary ? summary.favoriteCount : '–' }}</span>
+        <span class="stat-tile__label">我的收藏</span>
+      </RouterLink>
+      <RouterLink to="/me/contents" class="stat-tile">
+        <span class="stat-tile__num">{{ summary ? summary.contentCount : '–' }}</span>
+        <span class="stat-tile__label">留言与评论</span>
+      </RouterLink>
+    </section>
+
     <div v-if="!auth.me" class="me__guest-actions">
       <Button block type="primary" to="/apply">申请校友认证</Button>
       <Button block plain to="/login">已有账号，去登录</Button>
-      <Button block plain to="/guestbook">校友留言板</Button>
     </div>
 
-    <CellGroup v-else inset class="me__entries">
-      <Cell title="校友留言板" is-link to="/guestbook" />
-      <Cell title="我的通知" is-link to="/me/notifications" :value="unreadText" />
-      <Cell title="修改密码" is-link to="/me/password" />
-      <Cell title="退出登录" is-link @click="logout" />
-    </CellGroup>
+    <!-- 分组入口：三组（我的记录 / 账号与通知 / 关于与条款） -->
+    <div v-if="auth.approved" class="me__groups">
+      <CellGroup inset class="me__entries">
+        <Cell title="我的报名" is-link to="/me/registrations" :value="regCountText" />
+        <Cell title="我的收藏" is-link to="/me/favorites" :value="favCountText" />
+        <Cell title="我的留言与评论" is-link to="/me/contents" :value="contentCountText" />
+        <Cell title="校友留言板" is-link to="/guestbook" />
+      </CellGroup>
+
+      <CellGroup inset class="me__entries">
+        <Cell title="资料编辑" is-link to="/me/profile" />
+        <Cell title="我的通知" is-link to="/me/notifications" :value="unreadText" />
+        <Cell title="修改密码" is-link to="/me/password" />
+      </CellGroup>
+
+      <CellGroup inset class="me__entries">
+        <Cell title="关于我们" is-link to="/about" />
+        <Cell title="联系我们" is-link to="/contact" />
+        <Cell title="隐私政策" is-link to="/privacy" />
+        <Cell title="退出登录" is-link @click="logout" />
+      </CellGroup>
+    </div>
+
+    <div v-else-if="auth.me" class="me__groups">
+      <CellGroup inset class="me__entries">
+        <Cell title="我的通知" is-link to="/me/notifications" :value="unreadText" />
+        <Cell title="修改密码" is-link to="/me/password" />
+        <Cell title="校友留言板" is-link to="/guestbook" />
+      </CellGroup>
+
+      <CellGroup inset class="me__entries">
+        <Cell title="关于我们" is-link to="/about" />
+        <Cell title="加入我们" is-link to="/join" />
+        <Cell title="联系我们" is-link to="/contact" />
+        <Cell title="隐私政策" is-link to="/privacy" />
+        <Cell title="退出登录" is-link @click="logout" />
+      </CellGroup>
+    </div>
+
+    <div v-else class="me__groups">
+      <CellGroup inset class="me__entries">
+        <Cell title="校友留言板" is-link to="/guestbook" />
+        <Cell title="关于我们" is-link to="/about" />
+        <Cell title="加入我们" is-link to="/join" />
+        <Cell title="联系我们" is-link to="/contact" />
+        <Cell title="隐私政策" is-link to="/privacy" />
+      </CellGroup>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .me {
-  padding: var(--space-4) 0;
+  max-width: 760px;
+  padding-block: var(--space-4) var(--space-7);
 }
 
 .me__identity {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-4) 0;
 }
 
 .me__avatar {
@@ -98,37 +188,56 @@ async function logout() {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--bg-muted);
-  color: var(--text-secondary);
-  font-size: var(--fs-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 var(--fs-lg)/1 var(--serif);
 }
 
 .me__who {
   min-width: 0;
 }
 
+.me__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .me__name {
   margin: 0;
   font-size: var(--fs-lg);
-  color: var(--text-strong);
+  color: var(--ink);
+}
+
+.me__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ok-text);
+  background: var(--ok-bg);
 }
 
 .me__meta {
   margin: 2px 0 0;
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .status-card {
-  margin: 0 var(--space-4) var(--space-4);
+  margin-bottom: var(--space-4);
   padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border-left: 3px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line2);
 }
 
 .status-card--info {
-  border-left-color: var(--text-secondary);
+  border-left-color: var(--ink2);
 }
 
 .status-card--warn {
@@ -144,27 +253,92 @@ async function logout() {
 .status-card__title {
   margin: 0 0 var(--space-1);
   font-size: var(--fs-base);
-  color: var(--text-strong);
+  color: var(--ink);
 }
 
 .status-card__text {
   margin: 0 0 var(--space-3);
   font-size: var(--fs-sm);
-  color: var(--text-secondary);
+  color: var(--ink2);
 }
 
 .status-card__text:last-child {
   margin-bottom: 0;
 }
 
+.me__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: var(--space-3) var(--space-2);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh1);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.2s var(--ease-out), transform 0.25s var(--ease-out);
+}
+
+.stat-tile__num {
+  font: 700 var(--fs-lg)/1.25 var(--serif);
+  color: var(--accent);
+}
+
+.stat-tile__label {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--ink2);
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .stat-tile:hover {
+    border-color: var(--accent);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .stat-tile:hover {
+    transform: translateY(-2px);
+  }
+}
+
 .me__guest-actions {
   display: grid;
   gap: var(--space-3);
-  padding: 0 var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.me__groups {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.me__entries {
+  margin: 0 !important;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
 }
 
 .me__entries :deep(.van-cell) {
   min-height: 52px;
   align-items: center;
+}
+
+@media (min-width: 681px) {
+  .me__guest-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>
