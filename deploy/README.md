@@ -1,7 +1,6 @@
 # 部署说明（deploy/README.md）
 
-> **本文档负责**：测试服务器上 MySQL、Redis、后端与 Nginx 的安装、运行和发布，本机开发怎样连接测试服务器。
-> **不负责**：环境变量的含义（见根目录 `README.md`“配置与环境”）、正式服务器迁移（M5 补充）。
+> 本文说明测试服务器的安装、连接和发布，以及正式站点的 HTTPS 切换、每日备份与隔离恢复。应用环境变量见根目录 [README](../README.md#配置与环境)，正式验收见[第 16 步](../docs/plan/16-acceptance.md)。
 
 ## 1. 整体安排
 
@@ -304,7 +303,7 @@ chmod 755 /srv/sgaa/uploads
 
 ### 8.3 环境变量文件
 
-新旧测试站点均使用 `SPRING_PROFILES_ACTIVE=staging`。已有站点先修改 `/etc/sgaa/sgaa-server.env` 中的环境名，保留原有密钥，核对 `sgaa_test`、Redis 0 号库与对外地址，再按第 9 节重启。仅在 HTTP 测试期设 `SGAA_COOKIE_SECURE=false`，启用 HTTPS 时删除该行。测试站点不注册本机扫码模拟接口。
+新旧测试站点均使用 `SPRING_PROFILES_ACTIVE=staging`。已有站点先修改 `/etc/sgaa/sgaa-server.env` 中的环境名，保留原有密钥，核对 `sgaa_test`、Redis 0 号库与对外地址，再按第 8.9 节重启。仅在 HTTP 测试期设 `SGAA_COOKIE_SECURE=false`，启用 HTTPS 时删除该行。测试站点不注册本机扫码模拟接口。
 
 ```bash
 cp /srv/sgaa/app/deploy/app/sgaa-server.env.example /etc/sgaa/sgaa-server.env
@@ -418,7 +417,7 @@ ss -lntp | grep -E ':80 |:8080 '             # 8080 只应出现 127.0.0.1，80 
 
 后端日志同时写进 systemd 日志（`journalctl`）和 `/var/log/sgaa/server.log`：前者看启动失败最方便（比如数据库连不上），后者保留 30 天、方便按追踪号查。
 
-## 9. 待补充
+## 9. 上线前准备清单
 
 **正式上线前客户单位要准备的东西**（单位备案通常要一到几周，是上线的关键路径，建议与开发同时进行）：
 
@@ -428,8 +427,199 @@ ss -lntp | grep -E ':80 |:8080 '             # 8080 只应出现 127.0.0.1，80 
 * 该账号下的 COS 存储桶：站点图片一个、数据库备份一个（私有）；访问密钥用 CAM 子账号，只授权这两个桶
 * 正式域名下的公司邮箱，用作验证码发信地址（如 `noreply@<正式域名>`）
 
-其他：
+测试号按[微信测试号联调步骤](../docs/spec/WECHAT_TEST.md)配置。正式环境另按以下章节准备。
 
-* 按 [微信测试号联调步骤](../docs/spec/WECHAT_TEST.md) 设置接口地址、Token 和两个域名栏
-* 数据库每日备份：加密后上传 COS，保留 30 天（M5）
-* 正式服务器迁移手册、HTTPS 与正式域名（M5、M6）
+## 10. 正式环境与 HTTPS 切换
+
+本节供正式上线时执行。第 15 步只在隔离环境演练。服务器端命令用 root 在 Debian 13 上执行，示例域名和邮箱均为虚构值。上线条件和迁移范围见[一期需求](../docs/spec/PHASE1_REQUIREMENTS.md)第 4.4、5.1、5.3 节。
+
+### 10.1 初始化与环境隔离
+
+1. 在单位账号下准备独立服务器、空数据库和两个独立的桶。备案前保持站点内网可见，禁止公网通过域名或 IP 访问。按第 2、3.1、7、8.1、8.2 节准备系统、仓库、Docker、SSH 和服务账号。跳过第 2.4 节的测试配置、第 8.3、8.5、8.6 节。仓库使用经审查的发布版本。
+2. 以下命令仅用于首次初始化。已有环境先备份配置，逐项比对模板，不覆盖密钥。文件由 root 持有，目录和文件分别限 700、600。
+
+```bash
+cd /srv/sgaa/app/deploy
+install -d -m 700 /etc/sgaa
+install -m 600 .env.prod.example .env
+install -m 600 app/sgaa-server.prod.env.example /etc/sgaa/sgaa-server.env
+install -m 600 ops/backup.env.example /etc/sgaa/backup.env
+```
+
+| 文件 | 配置与核对 |
+| --- | --- |
+| `deploy/.env` | 独立生成 MySQL root、`sgaa_prod`、`sgaa_backup` 和 Redis 的密码（分别用 `openssl rand -hex 24`）。dev、test 留空，检查当前 Shell 没有同名变量覆盖它们。 |
+| `/etc/sgaa/sgaa-server.env` | 只选 `prod`，填正式库和 Redis 密码、两把不同的 JWT 密钥、独立的 `SGAA_SECRET_KEY`、正式邮箱、首个管理员和图片桶参数。`SGAA_PUBLIC_BASE_URL` 填正式 HTTPS 源站，不带末尾斜杠。Secure Cookie 强制开启。 |
+| `/etc/sgaa/backup.env` | 只放备份账号、加密公钥路径、备份桶和上传凭据路径。按第 11 节完成，恢复私钥另存。 |
+
+### 10.2 发布前检查
+
+在 `deploy/` 执行 `docker compose config --quiet && docker compose up -d --wait`，按第 8.4 节安装服务。执行第 8.7 节的发布命令，首次启动由 Flyway 建表。正式环境不导入演示 SQL、测试图片或 Redis 数据。确认 `curl -fsS http://127.0.0.1:8080/api/health` 返回 `UP` 和 `prod`。按第 11–12 节验证备份和恢复。检查 `ss -lntp`，数据服务和后端只监听回环地址。
+
+### 10.3 启用正式站点模板
+
+备案通过后核对域名解析，确保 80 可供 HTTP-01 验证，443 在验证完成前仅供维护者访问。以下操作只适用于本站专用机器。先把现有站点链接和配置留存到 `sites-enabled` 以外，再停用默认站点和测试站点。两个模板引用相同的日志格式和变量，同时加载会冲突。
+
+```bash
+cd /srv/sgaa/app/deploy
+DOMAIN=alumni.example.org
+EMAIL=ops@example.org
+bash nginx/render-https-conf.sh "$DOMAIN"
+ln -sfn /etc/nginx/sites-available/sgaa-https.conf /etc/nginx/sites-enabled/sgaa.conf
+```
+
+确认 `sites-enabled` 只加载一份 SGAA 配置。首次签发时先执行下一节，由脚本生成临时证书后再检查 Nginx。已有有效证书时执行 `nginx -t && systemctl reload nginx`。以后更新模板需重新渲染再检查和重载。
+
+### 10.4 签发与自动续期
+
+在同一 root 会话安装已审核版本的 [acme.sh](https://github.com/acmesh-official/acme.sh)，保留每日 cron。演练使用 3.1.1，正式安装前复核版本。命令假定安装源目录尚不存在。
+
+```bash
+apt install -y cron
+systemctl enable --now cron
+git clone --depth 1 --branch 3.1.1 https://github.com/acmesh-official/acme.sh.git /opt/acme.sh-src
+(cd /opt/acme.sh-src && ./acme.sh --install --accountemail "$EMAIL" --log)
+bash nginx/acme-issue.sh "$DOMAIN" "$EMAIL"
+crontab -l | grep acme.sh
+nginx -t
+```
+
+脚本先以临时自签证书启动 443，再用 `/var/www/acme` 完成 HTTP-01，安装证书链与私钥到 `/etc/nginx/ssl/sgaa/`，登记 `nginx -t && systemctl reload nginx`。证书目录权限 700，私钥 600。续期检查由 cron 触发，脚本默认请求第 30 天续期。禁止在正式环境启用演练的 `HTTPS_INSECURE`、强制续期或跳过证书校验。
+
+### 10.5 放行、监测与回退
+
+```bash
+bash nginx/cert-check.sh "$DOMAIN" 14
+curl -sSI "http://$DOMAIN/articles/12?from=share"
+curl -fsSI --http2 "https://$DOMAIN/"
+curl -fsSI "https://$DOMAIN/admin/"
+curl -fsSi "https://$DOMAIN/api/health"
+curl -fsS "https://$DOMAIN/api/site/footer"
+```
+
+- 从维护端检查证书链和主机名，HTTP 返回 301 且保留路径与参数，HTTPS 返回 200。两端页面带 CSP、`nosniff` 和 `Strict-Transport-Security: max-age=31536000`，API 只有一条 HSTS。实测登录、验证码、上传、图片域名与静态资源，核对浏览器控制台无 CSP 拦截。首位管理员改密后移除两项初始化变量并重启服务。
+- 核对首页底部备案号与跳转。`GET /api/site/footer` 允许游客读取 `icpNumber`、`icpLink`、`psbNumber`、`psbLink`，响应可缓存 5 分钟。编号为空时隐藏对应项。后台 `PUT /api/admin/site-settings/icp` 需 `site:setting` 权限，沿用 `site.icp`，省略公安字段保留原值，空串清空。当前管理页面仅录入 ICP。公安链接缺省时使用 `beian.mps.gov.cn` 的编号查询地址，备案通过后按平台下发的实际代码或链接替换。
+- 验收后再放开 443，保留 80 供验证和跳转。正式服务号联调见[第 16 步](../docs/plan/16-acceptance.md)。每日监测 `cert-check.sh` 退出码，少于 14 天或握手失败时检查 cron、解析、验证路径、`~/.acme.sh/acme.sh.log` 和 Nginx 日志。
+- 签发失败时保持公网隔离。已有站点恢复上一套有效配置、证书链和匹配的私钥，再 `nginx -t && systemctl reload nginx`。发布异常按第 8.9 节回退应用，先确认与当前库兼容。已启用 HSTS 的域名须保持 HTTPS，不能靠切回 HTTP 恢复访问。
+
+## 11. 每日备份
+
+### 11.1 独立私有桶与权限
+
+创建专用私有桶，禁止匿名读写。对 `mysql/` 前缀启用 30 天过期删除，排除重叠的提前删除规则。如启用版本控制，还要独立核对历史版本的保留策略。备份、恢复和图片上传分别授权。
+
+| 使用位置 | 最小授权范围 |
+| --- | --- |
+| 备份机 | 仅在 `mysql/*` 上允许 `cos:PutObject`，桶级允许 `cos:GetBucketLifecycle`。不授下载、删除、改策略权限。 |
+| 隔离恢复机 | 按需临时授权目标对象的 `cos:GetObject`，演练结束撤销。 |
+| 业务应用 | 只访问图片桶，不能访问备份桶。 |
+
+`SGAA_BACKUP_COS_URL` 填 `https://<桶名>-<APPID>.cos.<地域>.myqcloud.com`，不带尾斜杠。`SGAA_BACKUP_COS_REGION` 与桶地域一致。上传和下载使用 curl 的 AWS SigV4。**待补充**　当前实测对象存储为 MinIO。上线前在授权的 COS 测试桶用虚构数据验证上传、读取生命周期、独立下载、越权拒绝与解密恢复。出现 403 时检查时钟、地域、桶域名、授权和签名，禁止改成公开访问。
+
+### 11.2 加密与凭据
+
+在独立的离线机器上生成 age 密钥，私钥存入密码管理器和离线介质。只将 `backup-recipients.txt` 复制到备份机。
+
+```bash
+umask 077
+age-keygen -o backup-identity.txt
+age-keygen -y backup-identity.txt > backup-recipients.txt
+```
+
+备份机安装 `apt install -y age curl gzip tar openssl python3`。将公钥放在 `/etc/sgaa/backup-recipients.txt`。首次用 `install -m 600 /dev/null /etc/sgaa/backup-cos.curlrc` 建空文件，用受控编辑器填入一行 `user = "SecretId:SecretKey"`，用实际上传凭据替换占位符。密钥禁止进入命令行、日志和仓库。配置由 Bash 直接读取，仅允许 root 修改。
+
+### 11.3 核对数据库账号
+
+初次创建数据库时，`mysql/init/01-create-databases.sh` 按 `SGAA_BACKUP_DB_PASSWORD` 建立本机备份账号。已有 Docker 环境需要补建时先在 `deploy/.env` 填入该项，确认当前环境及数据库无误，在维护窗口执行以下命令。不要删除数据目录。直接安装时按第 4.2 节的建库步骤重新执行。
+
+```bash
+cd /srv/sgaa/app/deploy
+docker compose up -d --wait mysql
+docker compose exec -T mysql bash /docker-entrypoint-initdb.d/01-create-databases.sh
+docker exec -it sgaa-mysql mysql -uroot -p -e "SHOW GRANTS FOR 'sgaa_backup'@'localhost'"
+```
+
+检查授权仅限目标库的 `SELECT, SHOW VIEW, TRIGGER, LOCK TABLES`。重复运行不会重设已有账号密码。`/etc/sgaa/backup.env` 中源库选 `sgaa_prod`（隔离测试环境用 `sgaa_test`），密码与该账号一致。Docker 模式容器为 `sgaa-mysql`，直接安装留空。核对第 11.1 节的地址、前缀和保留天数。
+
+### 11.4 验证与定时执行
+
+```bash
+cd /srv/sgaa/app/deploy
+bash ops/sgaa-backup.sh check-retention
+bash ops/sgaa-backup.sh run
+cat /var/backups/sgaa/last-success
+```
+
+命令均成功后，使用独立恢复权限核对对象和第 12 节的恢复结果。确认恢复成功后启用定时任务。
+
+```bash
+install -m 644 ops/sgaa-backup.service ops/sgaa-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now sgaa-backup.timer
+systemctl list-timers sgaa-backup.timer
+journalctl -u sgaa-backup.service -n 30 --no-pager
+```
+
+定时器按服务器时区每天 03:30 触发，随机延迟最多 10 分钟，错过时开机补跑。备份依次执行一致性导出、gzip、统计行数、写入 SHA-256、age 加密和上传。成功后本地保留密文，按 `SGAA_BACKUP_LOCAL_KEEP_DAYS`（默认 7，按 `find -mtime +7` 清理）清旧文件。远端删除由桶执行。定时器只执行 `run`，策略变更后及定期另跑 `check-retention`。
+
+### 11.5 失败处理
+
+检查 `systemctl status sgaa-backup.service`、日志、可用磁盘和 `last-success`。建议接入告警，失败或超过 26 小时无成功记录时排查并用 `systemctl start sgaa-backup.service` 补跑。上传失败时当次密文不保留，保全上次成功副本。异常断电后排查备份目录中的残留临时明文。每次更换密钥后做一次第 12 节演练，保留旧私钥直至对应密文不再需要。
+
+## 12. 灾备恢复与演练记录
+
+### 12.1 选取恢复点
+
+先暂停故障实例的写入并保留现场。依据最近一次成功日志、事故时间和对象清单，选取故障前可信的 `mysql/sgaa-<库名>-<时间>.tar.age`。每日快照不含后续写入、图片、Redis、配置或密钥。另行核对图片桶和 `SGAA_SECRET_KEY` 的保管记录。缺失主密钥时，数据库里的微信密文无法解开。
+
+准备独立、无业务流量的 MySQL 8.4 和足够的临时磁盘空间。禁止把生产备份带入 CI、个人电脑或测试站。恢复机仅临时接收离线 age 私钥和独立的只读下载凭据，放在 `/run/sgaa-restore/`（目录 700、文件 600）。检查 Docker 上下文以及容器的挂载目录，确保它们与生产实例隔离。以下示例假设恢复容器名为 `sgaa-drill-mysql`，容器内有自己的 `MYSQL_ROOT_PASSWORD`。
+
+### 12.2 从密文恢复到新库
+
+在恢复机建立 root 专用的 `/run/sgaa-restore/restore.env`，仅填写下列字段，替换示例值。直接安装 MySQL 时将容器名留空，使用本机 root 套接字。
+
+```dotenv
+SGAA_BACKUP_DB=sgaa_prod
+SGAA_BACKUP_MYSQL_CONTAINER=sgaa-drill-mysql
+SGAA_BACKUP_COS_URL=https://bucket.example.org
+SGAA_BACKUP_COS_REGION=ap-guangzhou
+```
+
+按第 11.2 节的格式写入 `download.curlrc`。在恢复机仓库根目录执行，输入已核对的对象键。若已有本地密文，用 `--file /受控目录/文件.tar.age` 替代 `--cos-key "$KEY"`，无需下载凭据。
+
+```bash
+R=/run/sgaa-restore
+read -r -p '输入已核对的备份对象键 ' KEY
+TARGET="sgaa_restore_$(date +%Y%m%d_%H%M%S)"
+SGAA_RESTORE_COS_CREDENTIALS="$R/download.curlrc" \
+  bash deploy/ops/sgaa-restore.sh --config "$R/restore.env" \
+  --identity "$R/backup-identity.txt" --cos-key "$KEY" --target-db "$TARGET"
+```
+
+目标库名必须含 `restore` 或 `drill`，不能是源库。已存在时停止，重新选择新库名，常规演练不使用 `--replace`。恢复脚本校验 age 解密结果和压缩包 SHA-256，建库、导入，核对表数和每张表的行数。
+
+### 12.3 验收、停止条件与清理
+
+1. 要求退出码为 0，核对日志中的库名、快照时间、版本、表数及逐表明细。`counts.tsv` 在导出后统计，并发写入可能造成差异。遇到缺表、行数不符、解密或校验失败，保留隔离现场排查，禁止直接覆盖源库。
+2. 抽查迁移历史、管理员权限、文章中文、图片引用与加密配置。恢复机禁止外发邮件或微信消息。真实灾难恢复须单独审批切换，记录写入缺口、停机时长、回退点，并验证新实例可再次备份。本步不执行切流。
+3. 记录不含凭据和个人信息的结果。核对目标实例、隔离库名后清理演练库。无需人工抽查的自动演练可用 `--drop-after`（核对结束即删库，包括行数有差异时）。撤销临时下载权限，移除恢复机上的私钥副本、配置、下载凭据和临时数据。
+
+### 12.4 隔离复现与实测耗时
+
+[GitHub Actions #27](https://github.com/dywtdance/sgaa/actions/runs/50318816361) 在 2026-12-18 使用提交 `1dcc1fb` 运行。复现时在独立 Linux amd64 Docker 机器上使用虚构数据，按[CI](../.github/workflows/ci.yml) 的 `dev-stack` 准备 MySQL、Flyway 和演示数据，停止后端释放 8080，保持 Compose 环境变量有效。确保 80、443、8080、9000、14000 空闲。另需 Bash、Git、Python 3、curl、OpenSSL、age 和 ShellCheck。
+
+```bash
+shellcheck -S warning deploy/nginx/*.sh deploy/ops/*.sh deploy/drill/*.sh deploy/mysql/init/*.sh
+DRILL_REPORT=/tmp/drill-https.md bash deploy/drill/https-drill.sh
+DRILL_MYSQL_CONTAINER="$(docker compose -f docker-compose.dev.yml ps -q mysql)" \
+  DRILL_REPORT=/tmp/drill-backup.md bash deploy/drill/backup-drill.sh
+```
+
+| 任务 | 实测结果 | 耗时 |
+| --- | --- | --- |
+| [HTTPS 与续期](https://github.com/dywtdance/sgaa/actions/runs/50318816361/job/155215897567) | Nginx 1.26、Pebble 和 acme.sh 3.1.1，HTTP-01、443、HSTS、CSP、重载、到期告警等 33 项通过 | 签发 9 秒，续期 7 秒，合计 26 秒 |
+| [备份与恢复](https://github.com/dywtdance/sgaa/actions/runs/50318816361/job/155215898302) | MySQL 8.4、age、MinIO，密文 20,680 字节。33 张表共 188 行逐表一致，抽查 1 篇中文演示文章，已清理隔离库 | 备份 1 秒，下载至恢复核对完成 2 秒，含环境准备及独立复核共 14 秒 |
+
+这里是小型虚构数据的脚本计时，未计入生产故障定位、基础设施重建或切换时间。CI 验证了生命周期配置和权限，未等待 30 天观察实际删除，也未连接真实 COS 或正式 CA。截图见[第 15 步任务单](../docs/plan/15-production-readiness.md)第 3 节。
+
+外部资料与演练镜像来源（2026-12-18 核对）　[acme.sh](https://github.com/acmesh-official/acme.sh)、[Pebble 测试配置](https://github.com/letsencrypt/pebble/blob/main/test/config/pebble-config.json)、[MinIO 与 mc 社区镜像及固定摘要](https://github.com/Projekt-Manager-Org/minio-mirror)、[curl 签名参数](https://curl.se/docs/manpage.html#--aws-sigv4)、[COS 的 S3 兼容配置](https://cloud.tencent.com/document/product/436/41284)、[COS 生命周期查询](https://cloud.tencent.com/document/product/436/8278)。
