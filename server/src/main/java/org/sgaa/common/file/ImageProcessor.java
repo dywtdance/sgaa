@@ -9,9 +9,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Locale;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
@@ -21,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 final class ImageProcessor {
     private static final int MAX_BYTES = 10 * 1024 * 1024;
     private static final int THUMB_EDGE = 480;
+    private static final float JPEG_QUALITY = 0.90f;
 
     record Image(String name, String mimeType, int width, int height, byte[] original, byte[] thumbnail) {}
 
@@ -51,7 +56,65 @@ final class ImageProcessor {
         checkSize(bytes.length);
         String mime = "image/" + ("jpg".equals(extension) ? "jpeg" : extension);
         BufferedImage decoded = decode(bytes, mime);
-        return new Image(name, mime, decoded.getWidth(), decoded.getHeight(), bytes, thumbnail(decoded));
+        int orientation = ExifMetadata.readOrientation(bytes, mime);
+        boolean preserveAlpha = !"image/jpeg".equals(mime);
+        BufferedImage oriented = ExifMetadata.applyOrientation(decoded, orientation, preserveAlpha);
+        byte[] cleaned = sanitizeOriginal(bytes, mime, orientation, oriented);
+        return new Image(name, mime, oriented.getWidth(), oriented.getHeight(), cleaned, thumbnail(oriented));
+    }
+
+    /** 矫正方向后重编码或无损剥离 EXIF/GPS/XMP/IPTC/注释，避免泄露拍摄定位等敏感元数据。 */
+    private static byte[] sanitizeOriginal(byte[] bytes, String mime, int orientation, BufferedImage oriented)
+            throws IOException {
+        return switch (mime) {
+            case "image/jpeg" -> orientation != ExifMetadata.ORIENTATION_NORMAL
+                    ? encodeJpeg(oriented)
+                    : ExifMetadata.stripJpegMetadata(bytes);
+            case "image/png" -> orientation != ExifMetadata.ORIENTATION_NORMAL
+                    ? encodePng(oriented)
+                    : ExifMetadata.stripPngMetadata(bytes);
+            case "image/webp" -> ExifMetadata.stripWebpMetadata(bytes);
+            default -> bytes;
+        };
+    }
+
+    private static byte[] encodeJpeg(BufferedImage image) throws IOException {
+        BufferedImage rgb = image.getType() == BufferedImage.TYPE_INT_RGB ? image : toRgb(image);
+        var writers = ImageIO.getImageWritersByFormatName("jpeg");
+        if (!writers.hasNext()) {
+            throw new IOException("缺少 JPEG 编码器");
+        }
+        ImageWriter writer = writers.next();
+        var output = new ByteArrayOutputStream();
+        try (var stream = new MemoryCacheImageOutputStream(output)) {
+            writer.setOutput(stream);
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionQuality(JPEG_QUALITY);
+            writer.write(null, new IIOImage(rgb, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+        return output.toByteArray();
+    }
+
+    private static BufferedImage toRgb(BufferedImage source) {
+        var rgb = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);
+        var g = rgb.createGraphics();
+        try {
+            g.drawImage(source, 0, 0, null);
+        } finally {
+            g.dispose();
+        }
+        return rgb;
+    }
+
+    private static byte[] encodePng(BufferedImage image) throws IOException {
+        var output = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", output)) {
+            throw new IOException("缺少 PNG 编码器");
+        }
+        return output.toByteArray();
     }
 
     private static void checkSize(long size) {
