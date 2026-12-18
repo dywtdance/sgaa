@@ -58,6 +58,28 @@ public class EventQueryService {
         return items(events.visiblePage(request, filter, memberId, now), now);
     }
 
+    /** 近期活动：未结束的公开活动，按开始时间从近到远（SPEC 4.1、第 08 步首页）。 */
+    public List<EventDto.Item> upcoming(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Event> rows = events.selectList(new LambdaQueryWrapper<Event>()
+                .select(Event.class, field -> !"content_html".equals(field.getColumn()))
+                .in(Event::getStatus, List.of("published", "closed"))
+                .ge(Event::getEndTime, now)
+                .orderByAsc(Event::getStartTime)
+                .orderByAsc(Event::getId)
+                .last("LIMIT " + limit));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> names = categories.selectList(new LambdaQueryWrapper<Category>()
+                .eq(Category::getScope, CategoryRules.SCOPE_EVENT)).stream()
+                .collect(Collectors.toMap(Category::getId, Category::getName));
+        return rows.stream().map(e -> item(e, names.get(e.getCategoryId()), now)).toList();
+    }
+
     public PageResult<EventDto.Item> adminPage(String keyword, String status, long page, long size) {
         String kw = TextRules.escapeLike(TextRules.trim(keyword));
         var result = events.selectPage(new Page<>(page, size), new LambdaQueryWrapper<Event>()

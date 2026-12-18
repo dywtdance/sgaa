@@ -55,6 +55,8 @@ public class SecurityConfig {
         "/share/**",
         // 站点公开信息：页脚备案、品牌页（关于/加入/联系）、隐私政策（site.controller.SiteController）
         "/site/footer", "/site/brand", "/site/privacy",
+        // 页脚备案信息（site.controller.SiteController）与首页聚合（site.controller.HomeController）
+        "/site/footer", "/home",
         // 文章列表、详情、评论列表与阅读计数；点赞、收藏、发表评论在方法上要求 MEMBER_APPROVED（ArticleEndpointSecurityTest 检查）
         "/articles", "/articles/**",
         // 留言板列表、详情、主题标签与回复列表；发表留言与回复在方法上要求 MEMBER_APPROVED（GuestbookEndpointSecurityTest 检查）
