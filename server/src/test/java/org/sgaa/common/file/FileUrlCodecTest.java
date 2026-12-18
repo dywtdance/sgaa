@@ -19,6 +19,17 @@ class FileUrlCodecTest {
     }
 
     @Test
+    void placeholderPathsListsEveryInlineFileOnce() {
+        String html = "<img src=\"sgaa-file:article_content/2026/12/a.png\"><p>x</p>"
+                + "<img alt=\"b\" src=\"sgaa-file:photo/2026/12/b.jpg\"><img src=\"sgaa-file:article_content/2026/12/a.png\">"
+                + "<img src=\"https://other.cn/c.png\"><a href=\"sgaa-file:article_content/2026/12/d.png\">链接</a>";
+        assertEquals(java.util.List.of("article_content/2026/12/a.png", "photo/2026/12/b.jpg"),
+                java.util.List.copyOf(FileUrlCodec.placeholderPaths(html)));
+        assertTrue(FileUrlCodec.placeholderPaths(null).isEmpty());
+        assertTrue(FileUrlCodec.placeholderPaths("<p>无图</p>").isEmpty());
+    }
+
+    @Test
     void externalImagesAndLinksUntouched() {
         String html = "<img src=\"https://other.cn/uploads/photo/2026/12/a.jpg\"><a href=\"/uploads/photo/2026/12/a.jpg\">链接</a>";
         assertEquals(html, FileUrlCodec.toPlaceholders(html, LOCAL));

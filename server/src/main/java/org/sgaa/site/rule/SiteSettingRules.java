@@ -1,7 +1,10 @@
 package org.sgaa.site.rule;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.sgaa.common.text.TextRules;
@@ -50,6 +53,7 @@ public final class SiteSettingRules {
 
     public static final int ICP_NUMBER_MAX = 64;
     public static final int ICP_LINK_MAX = 255;
+    public static final String ICP_LINK_ERROR = "备案链接需为以 http:// 或 https:// 开头的有效网址";
 
     private SiteSettingRules() {
     }
@@ -196,11 +200,28 @@ public final class SiteSettingRules {
             if (TextRules.length(link) > ICP_LINK_MAX) {
                 return "备案链接最多 " + ICP_LINK_MAX + " 个字符";
             }
-            if (!link.startsWith("https://") && !link.startsWith("http://")) {
-                return "备案链接需以 http:// 或 https:// 开头";
+            if (!isHttpUrl(link)) {
+                return ICP_LINK_ERROR;
             }
         }
         return null;
+    }
+
+    /** 用 URI 解析校验：协议为 http / https（不区分大小写），有合法主机名，不含控制字符与空白。 */
+    static boolean isHttpUrl(String link) {
+        if (link.codePoints().anyMatch(c -> Character.isISOControl(c) || Character.isWhitespace(c))) {
+            return false;
+        }
+        try {
+            URI uri = new URI(link);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            return scheme != null
+                    && ("http".equals(scheme.toLowerCase(Locale.ROOT)) || "https".equals(scheme.toLowerCase(Locale.ROOT)))
+                    && host != null && !host.isEmpty();
+        } catch (URISyntaxException e) {
+            return false;
+        }
     }
 
     public static List<String> trimStrings(List<String> items) {

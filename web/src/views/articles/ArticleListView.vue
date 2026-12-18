@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 文章列表（SPEC 4.3）：按分类筛选、关键词实时搜索，认证会员多一个「我的收藏」。
 // 筛选条件同步到地址栏（?category=&q=&fav=1），从详情返回时保留；列表用 Vant List 滚动加载（mobile/README.md 5.6）。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, Tab, Tabs, showDialog } from 'vant'
 import { articleApi, type ArticleCard as Card, type ArticleCategory } from '@/api/articles'
@@ -86,6 +86,8 @@ watch(keyword, () => {
   window.clearTimeout(timer)
   timer = window.setTimeout(reset, 300)
 })
+// 离开页面时取消未触发的搜索，避免卸载后仍去请求并改写路由
+onBeforeUnmount(() => window.clearTimeout(timer))
 watch(tab, reset)
 // 退出登录或认证状态变化后，「我的收藏」不可用时回到全部
 watch(() => auth.approved, (ok) => {

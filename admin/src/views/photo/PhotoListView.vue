@@ -173,6 +173,8 @@ async function save(publishAfterCreate = false) {
       ElMessage.success('照片信息已更新')
     } else {
       const created = await adminPhotoApi.create(body)
+      // 立即切到编辑态：第二步上架失败后再点保存只会更新这条，不会重复新建
+      editing.value = created
       if (publishAfterCreate && canPublish.value) {
         await adminPhotoApi.setStatus(created.id, 'published')
         ElMessage.success('照片已保存并上架')

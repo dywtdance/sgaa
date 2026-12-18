@@ -59,6 +59,13 @@ final class ImageProcessor {
         int orientation = ExifMetadata.readOrientation(bytes, mime);
         boolean preserveAlpha = !"image/jpeg".equals(mime);
         BufferedImage oriented = ExifMetadata.applyOrientation(decoded, orientation, preserveAlpha);
+        if ("image/webp".equals(mime) && orientation != ExifMetadata.ORIENTATION_NORMAL) {
+            // 依赖中只有 WebP 解码器、没有编码器：需要回正的 WebP 改存为无损 PNG，名称后缀与类型同步改为 png，
+            // 保证原图、缩略图和入库宽高的方向一致。
+            name = name.substring(0, name.lastIndexOf('.')) + ".png";
+            return new Image(name, "image/png", oriented.getWidth(), oriented.getHeight(), encodePng(oriented),
+                    thumbnail(oriented));
+        }
         byte[] cleaned = sanitizeOriginal(bytes, mime, orientation, oriented);
         return new Image(name, mime, oriented.getWidth(), oriented.getHeight(), cleaned, thumbnail(oriented));
     }
@@ -73,6 +80,7 @@ final class ImageProcessor {
             case "image/png" -> orientation != ExifMetadata.ORIENTATION_NORMAL
                     ? encodePng(oriented)
                     : ExifMetadata.stripPngMetadata(bytes);
+            // 非 1 方向的 WebP 已在 prepare 中转为 PNG，这里只剩无需回正的情况。
             case "image/webp" -> ExifMetadata.stripWebpMetadata(bytes);
             default -> bytes;
         };

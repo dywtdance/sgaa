@@ -544,13 +544,21 @@ class MemberPasswordResetTest {
     }
 
     @Test
-    void mailFailureClearsCodeAndCooldownSoUserCanRetry() {
+    void mailFailureLooksLikeSuccessAndKeepsCooldownLikeUnknownEmail() {
         doThrow(new BizException(ErrorCode.MAIL_SEND_FAILED, "邮件服务未配置"))
                 .when(mailService).sendVerificationCode(anyString(), anyString(), anyString(), anyString(), anyString(),
                         any(Duration.class), any());
-        assertEquals(ErrorCode.MAIL_SEND_FAILED, assertThrows(BizException.class,
+        // 发信失败不能返回 503：否则只有已注册邮箱会失败，可以据此探测邮箱是否注册
+        MemberAuthDto.EmailCodeSent failed = authService.sendPasswordResetCode(
+                new MemberAuthDto.EmailCodeRequest(EMAIL, CAPTCHA), DEVICE_A);
+        MemberAuthDto.EmailCodeSent unknown = authService.sendPasswordResetCode(
+                new MemberAuthDto.EmailCodeRequest("nobody@example.invalid", CAPTCHA), DEVICE_A);
+        assertEquals(unknown, failed);
+        // 冷却照常生效，与不存在的邮箱一致
+        assertEquals(ErrorCode.TOO_MANY_REQUESTS, assertThrows(BizException.class,
                 () -> authService.sendPasswordResetCode(new MemberAuthDto.EmailCodeRequest(EMAIL, CAPTCHA), DEVICE_A))
                 .getErrorCode());
+        clock.advance(Duration.ofSeconds(60));
 
         doAnswer(inv -> {
             sentMails.add(new SentMail(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3),

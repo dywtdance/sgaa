@@ -196,10 +196,12 @@ final class ExifMetadata {
             if (chunkLen < 0) {
                 return bytes;
             }
-            int paddedLen = chunkLen + (chunkLen & 1);
-            if ((long) pos + 8L + paddedLen > bytes.length) {
+            // 用 long 计算补齐长度：chunkLen 为 Integer.MAX_VALUE 时 int 相加会溢出成负数，绕过上界校验。
+            long paddedLong = (long) chunkLen + (chunkLen & 1);
+            if (pos + 8L + paddedLong > bytes.length) {
                 return bytes;
             }
+            int paddedLen = (int) paddedLong;
             if ("EXIF".equals(fourCC) || "XMP ".equals(fourCC)) {
                 stripped = true;
             } else {
@@ -310,10 +312,11 @@ final class ExifMetadata {
             if (len < 0) {
                 return ORIENTATION_NORMAL;
             }
-            int padded = len + (len & 1);
-            if ((long) pos + 8L + padded > bytes.length) {
+            long paddedLong = (long) len + (len & 1);
+            if (pos + 8L + paddedLong > bytes.length) {
                 return ORIENTATION_NORMAL;
             }
+            int padded = (int) paddedLong;
             if ("EXIF".equals(fourCC)) {
                 int start = pos + 8;
                 int avail = len;

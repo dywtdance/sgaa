@@ -335,6 +335,16 @@ class AdminSiteSecurityTest {
                         .content("{\"siteName\":\"越权\",\"slogan\":\"越权\",\"intro\":\"越权\",\"showStats\":true}"))
                 .andExpect(status().isForbidden());
 
+        // 开关字段漏传时拒绝，而不是按 false 静默关闭
+        mvc.perform(api(put("/api/admin/site-settings/profile")).header("Authorization", siteEditor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"siteName\":\"漏传\",\"slogan\":\"漏传\",\"intro\":\"漏传\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(api(put("/api/admin/site-settings/banner")).header("Authorization", bannerEditor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"style\":\"ticker\",\"autoplaySeconds\":5}"))
+                .andExpect(status().isBadRequest());
+
         // 刷新读回 + 核对两条操作日志
         assertEquals("SGAA 示例校友会", siteSettingService.getProfile().siteName());
         assertEquals("banner", siteSettingService.getBanner().style());

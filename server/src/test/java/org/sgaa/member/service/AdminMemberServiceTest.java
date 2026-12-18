@@ -80,6 +80,30 @@ class AdminMemberServiceTest {
     }
 
     @Test
+    void keywordMatchesContactFieldsOnlyWithViewContactPermission() {
+        when(memberMapper.selectPage(ArgumentMatchers.<Page<Member>>any(), any())).thenReturn(new Page<>(1, 20, 0));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Member>> query =
+                ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper.class);
+
+        service.page(ME, "10000000000", null, null, 1, 20);
+        AdminPrincipal contactViewer = new AdminPrincipal(2, "viewer", "查看者", false,
+                Set.of("member:view", "member:view-contact"));
+        service.page(contactViewer, "10000000000", null, null, 1, 20);
+        verify(memberMapper, org.mockito.Mockito.times(2)).selectPage(ArgumentMatchers.<Page<Member>>any(), query.capture());
+
+        String masked = query.getAllValues().get(0).getSqlSegment();
+        assertTrue(masked.contains("real_name"), masked);
+        for (String column : List.of("phone", "email", "student_no")) {
+            assertFalse(masked.contains(column), "无 member:view-contact 时不应按 " + column + " 查找：" + masked);
+        }
+        String full = query.getAllValues().get(1).getSqlSegment();
+        for (String column : List.of("phone", "email", "student_no")) {
+            assertTrue(full.contains(column), full);
+        }
+    }
+
+    @Test
     void listAndDetailMaskContactsAndFilterHistoricalSnapshots() {
         Member m = member("pending", null);
         m.setGradYear(2020);
@@ -89,7 +113,7 @@ class AdminMemberServiceTest {
         Page<Member> page = new Page<>(1, 20, 1);
         page.setRecords(List.of(m));
         when(memberMapper.selectPage(ArgumentMatchers.<Page<Member>>any(), any())).thenReturn(page);
-        var row = service.page("", null, null, 1, 20).records().getFirst();
+        var row = service.page(ME, "", null, null, 1, 20).records().getFirst();
         assertEquals("100****0000", row.phone());
         assertEquals("d***@example.invalid", row.email());
 

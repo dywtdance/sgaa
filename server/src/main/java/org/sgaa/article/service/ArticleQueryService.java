@@ -21,6 +21,7 @@ import org.sgaa.article.rule.HotRanking;
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.PageResult;
+import org.sgaa.common.text.TextRules;
 import org.sgaa.member.rule.InteractionAccess;
 import org.sgaa.member.security.MemberPrincipal;
 import org.sgaa.site.entity.Category;
@@ -68,7 +69,8 @@ public class ArticleQueryService {
                 throw new BizException(denial);
             }
         }
-        String kw = ArticleRules.normalizeKeyword(keyword);
+        // 转义 % _ \，关键词按字面匹配，不能用通配符一次拉出全部文章
+        String kw = TextRules.escapeLike(ArticleRules.normalizeKeyword(keyword));
         LambdaQueryWrapper<Article> query = listColumns()
                 .eq(Article::getStatus, ArticleRules.STATUS_PUBLISHED)
                 .eq(categoryId != null, Article::getCategoryId, categoryId)

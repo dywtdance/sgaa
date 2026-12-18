@@ -174,6 +174,20 @@ class EmailCodeServiceTest {
     }
 
     @Test
+    void sendIfEligibleHidesMailFailureBehindTheSameResponse() {
+        String resetKey = "sgaa:email-code:reset-password:" + HASH;
+        doThrow(new BizException(ErrorCode.MAIL_SEND_FAILED)).when(mail).sendVerificationCode(anyString(), anyString(),
+                anyString(), anyString(), anyString(), any(), eq(30L));
+        MemberAuthDto.EmailCodeSent failed = service.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, EMAIL, CAPTCHA_TOKEN,
+                "10.0.0.2", () -> Optional.of(30L));
+        MemberAuthDto.EmailCodeSent skipped = service.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, EMAIL, CAPTCHA_TOKEN,
+                "10.0.0.2", Optional::empty);
+        assertEquals(skipped, failed, "发信失败与不满足条件对调用方表现一致");
+        verify(store).delete(resetKey);
+        verify(store, never()).delete(COOLDOWN_KEY);
+    }
+
+    @Test
     void sendIfEligibleUsesResetPurposeKeyAndTemplate() {
         service.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, EMAIL, CAPTCHA_TOKEN, "10.0.0.2", () -> Optional.of(30L));
         verify(store).save(eq("sgaa:email-code:reset-password:" + HASH), anyString(), eq(EmailCodeService.TTL));

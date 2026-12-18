@@ -59,6 +59,9 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class AdminMemberService {
 
+    /** 查看完整联系方式与学号的权限编码（V5 迁移）。 */
+    static final String VIEW_CONTACT = "member:view-contact";
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final MemberMapper memberMapper;
@@ -72,13 +75,20 @@ public class AdminMemberService {
     private final Clock clock;
     private final JsonMapper jsonMapper;
 
-    public PageResult<AdminMemberDto.Item> page(String keyword, String status, Integer gradYear, long page, long size) {
+    /**
+     * 会员列表。按手机号、邮箱、学号精确查找仅限有 {@value #VIEW_CONTACT} 的账号：
+     * 否则只看脱敏列表的人也能拿完整号码逐个试，反查出是谁（AGENTS.md 3.3 后台会员默认脱敏）。
+     */
+    public PageResult<AdminMemberDto.Item> page(AdminPrincipal me, String keyword, String status, Integer gradYear,
+            long page, long size) {
         String kw = TextRules.trim(keyword);
+        boolean contactSearch = me != null && me.hasPermission(VIEW_CONTACT);
         boolean pendingFirst = MemberStatusRules.PENDING.equals(status);
         LambdaQueryWrapper<Member> query = new LambdaQueryWrapper<Member>()
                 .and(!kw.isEmpty(), w -> w.like(Member::getRealName, kw).or().like(Member::getUsername, kw)
-                        .or().like(Member::getNickname, kw).or().eq(Member::getPhone, kw).or().eq(Member::getEmail, kw)
-                        .or().eq(Member::getStudentNo, kw))
+                        .or().like(Member::getNickname, kw)
+                        .or(contactSearch, c -> c.eq(Member::getPhone, kw).or().eq(Member::getEmail, kw)
+                                .or().eq(Member::getStudentNo, kw)))
                 .eq(!TextRules.isBlank(status), Member::getStatus, status)
                 .eq(gradYear != null, Member::getGradYear, gradYear);
         // 待审核按提交先后处理，其他按最近提交在前

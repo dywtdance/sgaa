@@ -346,6 +346,21 @@ class ArticleApiTest {
         perform(get("/api/articles/categories"), null)
                 .andExpect(jsonPath("$.data.length()").value(3))
                 .andExpect(jsonPath("$.data[0].name").value("会务公告"));
+
+        // 关键词里的 % _ \ 按字面匹配，不能当通配符拉出全部文章
+        long literal = insertArticle("rich", "满意度 100%_调查", 1, "published", "2026-09-03 09:00:00");
+        for (String kw : List.of("%", "_", "0%_")) {
+            perform(get("/api/articles").param("keyword", kw), null)
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.records[0].id").value(literal));
+        }
+        perform(get("/api/articles").param("keyword", "\\"), null).andExpect(jsonPath("$.data.total").value(0));
+        String viewer = adminBearer("article:view");
+        mvc.perform(api(get("/api/admin/articles")).param("keyword", "%").header("Authorization", viewer))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].id").value(literal));
+        mvc.perform(api(get("/api/admin/articles")).param("keyword", "_").header("Authorization", viewer))
+                .andExpect(jsonPath("$.data.total").value(1));
     }
 
     @Test
@@ -426,6 +441,14 @@ class ArticleApiTest {
                 .andExpect(jsonPath("$.data.counted").value(false))
                 .andExpect(jsonPath("$.data.viewCount").value(0));
         perform(get("/api/articles/" + id), null).andExpect(status().isOk());
+        assertEquals(0, count("SELECT view_count FROM article WHERE id = ?", id));
+
+        // 连接池、序列化等非 DataAccessException 的运行时异常同样降级，不能变成 500
+        when(redis.opsForValue().setIfAbsent(anyString(), anyString(), any(Duration.class)))
+                .thenThrow(new IllegalStateException("模拟连接池已关闭"));
+        view(id, APPROVED, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.counted").value(false))
+                .andExpect(jsonPath("$.data.viewCount").value(0));
         assertEquals(0, count("SELECT view_count FROM article WHERE id = ?", id));
     }
 
@@ -650,6 +673,24 @@ class ArticleApiTest {
         long wrongCover = insertFile("photo/2026/09/" + "p".repeat(32) + ".png", "photo");
         saveExpecting(editor, Map.of("type", "rich", "title", "错封面", "categoryId", 1, "contentHtml", "<p>x</p>",
                 "coverFileId", wrongCover), "封面图片不存在或用途不符，请重新上传");
+
+        // 正文内联图片必须登记在 upload_file 且用途为 article_content，与封面校验对齐
+        String photoPath = "photo/2026/09/" + "p".repeat(32) + ".png";
+        saveExpecting(editor, Map.of("type", "rich", "title", "错用途正文图", "categoryId", 1,
+                "contentHtml", "<p>x</p><img src=\"/uploads/" + photoPath + "\">"), AdminArticleService.CONTENT_IMAGE_ERROR);
+        saveExpecting(editor, Map.of("type", "rich", "title", "未登记正文图", "categoryId", 1,
+                "contentHtml", "<p>x</p><img src=\"/uploads/article_content/2026/09/" + "z".repeat(32) + ".png\">"),
+                AdminArticleService.CONTENT_IMAGE_ERROR);
+        String inline = "article_content/2026/09/" + "i".repeat(32) + ".png";
+        insertFile(inline, "article_content");
+        saveExpecting(editor, Map.of("type", "rich", "title", "混入错用途", "categoryId", 1, "contentHtml",
+                "<img src=\"/uploads/" + inline + "\"><img src=\"/uploads/" + photoPath + "\">"),
+                AdminArticleService.CONTENT_IMAGE_ERROR);
+        mvc.perform(api(post("/api/admin/articles")).header("Authorization", editor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("type", "rich", "title", "正文图合规", "categoryId", 1,
+                                "contentHtml", "<p>x</p><img src=\"/uploads/" + inline + "\"><img src=\"/uploads/" + inline + "\">"))))
+                .andExpect(status().isOk());
 
         // 公众号文章：只保存链接，正文丢弃
         String wechatBody = json(Map.of("type", "wechat", "title", "老校舍改造笔记", "categoryId", 3,

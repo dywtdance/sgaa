@@ -63,7 +63,7 @@ public class EmailCodeService {
     public MemberAuthDto.EmailCodeSent send(EmailCodePurpose purpose, String email, String captchaToken, String ip,
             Long memberId) {
         PreparedSend prepared = prepareSend(email, captchaToken, ip);
-        deliver(purpose, prepared, memberId);
+        deliver(purpose, prepared, memberId, true);
         return sentResponse();
     }
 
@@ -71,6 +71,9 @@ public class EmailCodeService {
      * 找回密码等仅限已验证账号的场景：先校验邮箱格式、滑块凭证和冷却/频率限制，再通过 {@code recipientResolver}
      * 解析目标会员 ID；返回空时不生成验证码也不发信，但仍返回相同的 {@link MemberAuthDto.EmailCodeSent} 并计入冷却与频控，
      * 避免接口被用来探测某个邮箱是否已注册或已验证。
+     *
+     * <p>发信失败同样不向调用方暴露（否则只有已注册邮箱才可能拿到 503，形成侧信道）：记 WARN、作废验证码、
+     * 保留冷却，返回与成功时相同的响应。
      */
     public MemberAuthDto.EmailCodeSent sendIfEligible(EmailCodePurpose purpose, String email, String captchaToken,
             String ip, Supplier<Optional<Long>> recipientResolver) {
@@ -81,7 +84,12 @@ public class EmailCodeService {
                     purpose.key(), LogMasks.email(prepared.address()), ip);
             return sentResponse();
         }
-        deliver(purpose, prepared, recipient.get());
+        try {
+            deliver(purpose, prepared, recipient.get(), false);
+        } catch (RuntimeException e) {
+            log.warn("邮箱验证码发送失败，按已发送返回以免暴露邮箱是否注册 purpose={} email={} memberId={}",
+                    purpose.key(), LogMasks.email(prepared.address()), recipient.get(), e);
+        }
         return sentResponse();
     }
 
@@ -110,7 +118,12 @@ public class EmailCodeService {
         return new PreparedSend(address, emailHash, cooldownKey);
     }
 
-    private void deliver(EmailCodePurpose purpose, PreparedSend prepared, Long memberId) {
+    /**
+     * 生成、保存并发出验证码；发信失败时作废验证码后抛出原异常。
+     *
+     * @param releaseCooldown 失败时是否撤掉冷却让用户马上重试；防枚举场景保留冷却，与“不满足条件”时的表现一致
+     */
+    private void deliver(EmailCodePurpose purpose, PreparedSend prepared, Long memberId, boolean releaseCooldown) {
         String code = EmailCodeRules.newCode(RANDOM);
         String codeKey = codeKey(purpose, prepared.emailHash());
         store.save(codeKey, code, TTL);
@@ -118,9 +131,11 @@ public class EmailCodeService {
             mailService.sendVerificationCode(prepared.address(), code, purpose.action(), purpose.ignoreHint(),
                     purpose.templateCode(), TTL, memberId);
         } catch (RuntimeException e) {
-            // 没发出去：验证码作废，冷却也撤掉，用户可以马上重试
+            // 没发出去：验证码作废；可以暴露失败的场景同时撤掉冷却，用户可以马上重试
             store.delete(codeKey);
-            store.delete(prepared.cooldownKey());
+            if (releaseCooldown) {
+                store.delete(prepared.cooldownKey());
+            }
             throw e;
         }
         log.info("已发送邮箱验证码 purpose={} email={} memberId={}",

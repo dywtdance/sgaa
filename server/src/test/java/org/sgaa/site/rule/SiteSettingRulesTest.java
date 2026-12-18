@@ -58,4 +58,17 @@ class SiteSettingRulesTest {
         assertNull(SiteSettingRules.checkIcp("示例备00000001号", "https://beian.miit.gov.cn/"));
         assertNotNull(SiteSettingRules.checkIcp("示例备00000001号", "javascript:alert(1)"));
     }
+
+    @Test
+    void icpLinkIsParsedAsHttpUrlWithHost() {
+        for (String ok : List.of("https://beian.miit.gov.cn/", "http://beian.miit.gov.cn", "HTTPS://Beian.Miit.Gov.Cn/#/",
+                "  https://beian.miit.gov.cn/  ")) {
+            assertNull(SiteSettingRules.checkIcp("", ok), ok);
+        }
+        for (String bad : List.of("https://", "https:///path", "http:beian.miit.gov.cn", "ftp://beian.miit.gov.cn/",
+                "https://beian.miit.gov.cn/\u0000x", "https://beian.miit.gov.cn/\nSet-Cookie:x", "https://bei an.cn/",
+                "https://beian.miit.gov.cn/\u007f", "//beian.miit.gov.cn/", "https://[bad/")) {
+            assertEquals(SiteSettingRules.ICP_LINK_ERROR, SiteSettingRules.checkIcp("", bad), bad);
+        }
+    }
 }

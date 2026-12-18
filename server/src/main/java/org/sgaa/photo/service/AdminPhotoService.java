@@ -144,7 +144,8 @@ public class AdminPhotoService {
         String title = TextRules.trim(req.title());
         String location = emptyToNull(TextRules.trim(req.location()));
         String description = emptyToNull(TextRules.trim(req.description()));
-        int sort = req.sort() == null ? 0 : req.sort();
+        // 省略 sort 时保留原值，不能静默重置为 0 打乱前台顺序
+        int sort = req.sort() != null ? req.sort() : existing.getSort() == null ? 0 : existing.getSort();
 
         require(PhotoRules.checkTitle(title));
         require(PhotoRules.checkLocation(location));

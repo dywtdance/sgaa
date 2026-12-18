@@ -204,6 +204,50 @@ class ImageProcessorTest {
         assertEquals(0, (stripped[20] & 0x0C), "VP8X EXIF/XMP flags should be cleared");
     }
 
+    @Test
+    void reencodesRotatedWebpAsPngSoOriginalMatchesThumbnailAndDimensions() throws IOException {
+        // 4×3 WebP 带 EXIF Orientation=6：原图、缩略图、入库宽高都应为 3×4，且不再含 EXIF。
+        byte[] baseWebp = Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvA4AAAAdQm872o/+BiOh/AAA=");
+        byte[] rotated = wrapWebpWithMetadata(baseWebp, buildExifTiff(6, true, "WEBP_ROTATE_GPS"),
+                "<x:xmpmeta>WEBP_ROTATE_XMP</x:xmpmeta>".getBytes(StandardCharsets.UTF_8));
+        assertEquals(6, ExifMetadata.readOrientation(rotated, "image/webp"));
+
+        var processed = ImageProcessor.prepare(new MockMultipartFile("file", "portrait.webp", "image/webp", rotated));
+        assertEquals("image/png", processed.mimeType());
+        assertEquals("portrait.png", processed.name());
+        assertEquals(3, processed.width());
+        assertEquals(4, processed.height());
+        assertFalse(containsAscii(processed.original(), "WEBP_ROTATE_GPS"));
+        assertFalse(containsAscii(processed.original(), "WEBP_ROTATE_XMP"));
+
+        BufferedImage original = ImageIO.read(new ByteArrayInputStream(processed.original()));
+        assertEquals(3, original.getWidth());
+        assertEquals(4, original.getHeight());
+        BufferedImage thumb = ImageIO.read(new ByteArrayInputStream(processed.thumbnail()));
+        assertEquals(3, thumb.getWidth());
+        assertEquals(4, thumb.getHeight());
+
+        // 方向为 1 的 WebP 仍保持 WebP，只剥离元数据。
+        byte[] upright = wrapWebpWithMetadata(baseWebp, buildExifTiff(1, true, "WEBP_UPRIGHT_GPS"),
+                "<x:xmpmeta/>".getBytes(StandardCharsets.UTF_8));
+        var kept = ImageProcessor.prepare(new MockMultipartFile("file", "upright.webp", "image/webp", upright));
+        assertEquals("image/webp", kept.mimeType());
+        assertEquals("upright.webp", kept.name());
+        assertFalse(containsAscii(kept.original(), "WEBP_UPRIGHT_GPS"));
+    }
+
+    @Test
+    void webpChunkLengthNearIntMaxDoesNotOverflowBoundsCheck() {
+        // 块长 0x7FFFFFFF：按 int 计算补齐长度会溢出为负数，绕过上界校验后越界读写或死循环。
+        ByteBuffer webp = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN);
+        webp.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(20).put("WEBP".getBytes(StandardCharsets.US_ASCII));
+        webp.put("EXIF".getBytes(StandardCharsets.US_ASCII)).putInt(Integer.MAX_VALUE).putLong(0);
+        byte[] bytes = webp.array();
+
+        assertSame(bytes, ExifMetadata.stripWebpMetadata(bytes));
+        assertEquals(ExifMetadata.ORIENTATION_NORMAL, ExifMetadata.readOrientation(bytes, "image/webp"));
+    }
+
     private static byte[] cornerMarkedImage(String format, int width, int height) throws IOException {
         BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
