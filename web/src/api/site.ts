@@ -57,18 +57,47 @@ export interface PrivacyPolicy {
   secretaryEmail: string
 }
 
+export const DEFAULT_SITE_NAME = 'SGAA 校友会'
+
 let brandCache: Promise<SiteBrand> | null = null
+let brandValue: SiteBrand | null = null
+let footerCache: Promise<SiteFooter> | null = null
+let footerValue: SiteFooter | null = null
 
 export const siteApi = {
   footer: () => http.get<SiteFooter>('/site/footer'),
-  brand: () => http.get<SiteBrand>('/site/brand'),
-  /** 品牌页与页脚共用的轻量缓存，出错时不缓存以便重试 */
+  /** 页脚备案信息模块级会话缓存，出错时不缓存以便重试 */
+  footerCached: () => {
+    footerCache ??= http.get<SiteFooter>('/site/footer')
+      .then((res) => {
+        footerValue = res
+        return res
+      })
+      .catch((err) => {
+        footerCache = null
+        throw err
+      })
+    return footerCache
+  },
+  footerSnapshot: () => footerValue,
+  brand: () => http.get<SiteBrand>('/site/brand').then((res) => {
+    brandValue = res
+    brandCache = Promise.resolve(res)
+    return res
+  }),
+  /** 顶栏、页脚与个人中心共用的站点基础信息模块级会话缓存，出错时不缓存以便重试 */
   brandCached: () => {
-    brandCache ??= http.get<SiteBrand>('/site/brand').catch((err) => {
-      brandCache = null
-      throw err
-    })
+    brandCache ??= http.get<SiteBrand>('/site/brand')
+      .then((res) => {
+        brandValue = res
+        return res
+      })
+      .catch((err) => {
+        brandCache = null
+        throw err
+      })
     return brandCache
   },
+  brandSnapshot: () => brandValue,
   privacy: () => http.get<PrivacyPolicy>('/site/privacy'),
 }
