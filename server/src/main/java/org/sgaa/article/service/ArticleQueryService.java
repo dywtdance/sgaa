@@ -95,6 +95,27 @@ public class ArticleQueryService {
                 .stream().map(c -> new ArticleDto.Category(c.getId(), c.getName())).toList();
     }
 
+    /** 置顶焦点文章：最新发布的已上架置顶文章，没有时返回 null（SPEC 4.1）。 */
+    public ArticleDto.Card topPinned() {
+        Article found = articles.selectOne(listColumns()
+                .eq(Article::getStatus, ArticleRules.STATUS_PUBLISHED)
+                .eq(Article::getPinned, true)
+                .orderByDesc(Article::getPublishedAt)
+                .orderByDesc(Article::getId)
+                .last("LIMIT 1"));
+        return found == null ? null : toCards(List.of(found)).getFirst();
+    }
+
+    /** 热门文章：已上架文章按热度降序取前 limit 篇，同分时发布时间较新的在前（SPEC 4.1）。 */
+    public List<ArticleDto.Card> hot(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        List<Article> published = articles.selectList(listColumns().eq(Article::getStatus, ArticleRules.STATUS_PUBLISHED));
+        List<Article> ranked = HotRanking.rank(published, ArticleQueryService::hotScore, Article::getPublishedAt, limit);
+        return toCards(ranked);
+    }
+
     public ArticleDto.Detail detail(long id, MemberPrincipal viewer) {
         Article article = articles.selectById(id);
         if (article == null || !ArticleRules.STATUS_PUBLISHED.equals(article.getStatus())) {
