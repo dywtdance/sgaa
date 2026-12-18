@@ -2,11 +2,15 @@ package org.sgaa.common;
 
 import java.util.stream.Collectors;
 
+import org.sgaa.auth.security.AuthPrincipal;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -112,8 +116,22 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
-        log.info("权限不足 {} {}", request.getMethod(), request.getRequestURI());
-        return build(ErrorCode.FORBIDDEN, null);
+        ErrorCode code = deniedCode(SecurityContextHolder.getContext().getAuthentication());
+        log.info("权限不足 {} {} code={}", request.getMethod(), request.getRequestURI(), code.code());
+        return build(code, null);
+    }
+
+    /**
+     * 游客访问公开路径下要登录的方法（如前台文章的点赞）返回 401，前端去登录；已登录账号按
+     * {@link AuthPrincipal#accessDeniedCode()}：后台 403，前台会员区分“未认证”与“已停用”。
+     */
+    static ErrorCode deniedCode(Authentication authentication) {
+        if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
+            return ErrorCode.UNAUTHORIZED;
+        }
+        return authentication.getPrincipal() instanceof AuthPrincipal principal
+                ? principal.accessDeniedCode()
+                : ErrorCode.FORBIDDEN;
     }
 
     @ExceptionHandler(AuthenticationException.class)

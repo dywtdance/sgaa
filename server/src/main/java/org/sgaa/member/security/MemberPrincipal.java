@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.List;
 
 import org.sgaa.auth.security.AuthPrincipal;
+import org.sgaa.common.ErrorCode;
+import org.sgaa.member.rule.InteractionAccess;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -27,6 +29,13 @@ public record MemberPrincipal(long id, String status, boolean mustChangePassword
 
     public boolean approved() {
         return STATUS_APPROVED.equals(status);
+    }
+
+    /** 待审核、已驳回为 MEMBER_NOT_APPROVED，已停用为 ACCOUNT_DISABLED（member.rule.InteractionAccess）。 */
+    @Override
+    public ErrorCode accessDeniedCode() {
+        ErrorCode denial = InteractionAccess.denial(status);
+        return denial == null ? ErrorCode.FORBIDDEN : denial;
     }
 
     @Override

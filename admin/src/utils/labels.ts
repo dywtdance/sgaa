@@ -30,6 +30,10 @@ export const actionLabels: Record<string, string> = {
   approve: '审核通过',
   reject: '驳回',
   restore: '恢复',
+  publish: '上架',
+  unpublish: '下架',
+  pin: '置顶',
+  unpin: '取消置顶',
 }
 
 export function label(map: Record<string, string>, code: string | null | undefined): string {

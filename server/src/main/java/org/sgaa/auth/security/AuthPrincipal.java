@@ -2,6 +2,7 @@ package org.sgaa.auth.security;
 
 import java.util.Collection;
 
+import org.sgaa.common.ErrorCode;
 import org.springframework.security.core.GrantedAuthority;
 
 /**
@@ -17,4 +18,12 @@ public interface AuthPrincipal {
 
     /** 后台为权限编码（如 member:disable），供 {@code @PreAuthorize("hasAuthority('...')")} 校验。 */
     Collection<? extends GrantedAuthority> authorities();
+
+    /**
+     * 方法上的 {@code @PreAuthorize} 拒绝本账号时返回的错误码（common.GlobalExceptionHandler）。
+     * 后台一律是 {@link ErrorCode#FORBIDDEN}；前台会员按认证状态区分，前端据此去认证页或提示联系秘书处。
+     */
+    default ErrorCode accessDeniedCode() {
+        return ErrorCode.FORBIDDEN;
+    }
 }

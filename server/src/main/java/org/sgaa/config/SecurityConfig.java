@@ -53,6 +53,8 @@ public class SecurityConfig {
     static final String[] MEMBER_PUBLIC = {
         "/health", "/actuator/health", "/actuator/health/**", "/error",
         "/share/**",
+        // 文章列表、详情、评论列表与阅读计数；点赞、收藏、发表评论在方法上要求 MEMBER_APPROVED（ArticleEndpointSecurityTest 检查）
+        "/articles", "/articles/**",
         // 微信服务器的回调（地址校验与推送），靠签名而不是登录态（wechat.service.WechatInboundService）
         "/wechat/callback",
         "/auth/captcha", "/auth/captcha/check", "/auth/email-code",
