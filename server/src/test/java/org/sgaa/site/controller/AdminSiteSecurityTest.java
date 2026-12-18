@@ -40,6 +40,7 @@ import org.sgaa.site.mapper.SiteSettingMapper;
 import org.sgaa.site.mapper.UploadFileMapper;
 import org.sgaa.site.service.AdminCategoryService;
 import org.sgaa.site.service.AdminSiteSettingService;
+import org.sgaa.site.service.SitePublicService;
 import org.sgaa.site.service.SiteSettingService;
 import org.sgaa.support.TestAuth;
 import org.sgaa.system.entity.SysOperationLog;
@@ -183,6 +184,12 @@ class AdminSiteSecurityTest {
         @Bean
         SiteSettingService siteSettingService(SiteSettingMapper settings, JsonMapper json) {
             return new SiteSettingService(settings, json);
+        }
+
+        @Bean
+        SitePublicService sitePublicService(SiteSettingMapper settings, UploadFileMapper files,
+                FileStorage storage, JsonMapper json) {
+            return new SitePublicService(settings, files, storage, json);
         }
     }
 

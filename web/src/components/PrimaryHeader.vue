@@ -20,10 +20,14 @@ const tabs = [
   { to: '/me', label: '我的', icon: 'user-o' },
 ]
 
-// 留言板不是一级页面（docs/spec/design/mobile/README.md 2.1），从顶栏栏目检索或首页 / 我的进入。
+// 留言板、关于、加入、联系、隐私政策不是一级页面（docs/spec/design/mobile/README.md 2.1），从顶栏栏目检索、页脚或我的进入。
 const channels = [
   ...tabs,
   { to: '/guestbook', label: '留言板', icon: 'chat-o' },
+  { to: '/about', label: '关于我们', icon: 'info-o' },
+  { to: '/join', label: '加入我们', icon: 'friends-o' },
+  { to: '/contact', label: '联系我们', icon: 'envelop-o' },
+  { to: '/privacy', label: '隐私政策', icon: 'shield-o' },
 ]
 
 // 仅筛选现有导航，不请求内容搜索接口。

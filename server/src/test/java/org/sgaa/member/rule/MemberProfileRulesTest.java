@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -102,5 +103,32 @@ class MemberProfileRulesTest {
         assertNull(MemberProfileRules.checkEmail(local + "@b.cn"), "125 个字符");
         assertNull(MemberProfileRules.checkEmail(" " + "a".repeat(123) + "@b.cn "), "128 个字符，首尾空白不算");
         assertEquals("邮箱最多 128 个字符", MemberProfileRules.checkEmail("a".repeat(124) + "@b.cn"));
+    }
+
+    @Test
+    void profileEditRejectsReadOnlyAndUnknownFields() {
+        assertNull(MemberProfileRules.checkAllowedProfileFields(Set.of("nickname", "major", "phone", "bio")));
+        assertNull(MemberProfileRules.checkAllowedProfileFields(Set.of("major")));
+        assertEquals("姓名与毕业年份只读，如需修改请联系秘书处",
+                MemberProfileRules.checkAllowedProfileFields(Set.of("major", "realName")));
+        assertEquals("姓名与毕业年份只读，如需修改请联系秘书处",
+                MemberProfileRules.checkAllowedProfileFields(Set.of("major", "gradYear")));
+        assertEquals("姓名与毕业年份只读，如需修改请联系秘书处",
+                MemberProfileRules.checkAllowedProfileFields(Set.of("real_name")));
+        assertTrue(MemberProfileRules.checkAllowedProfileFields(Set.of("major", "status")).contains("只读字段"));
+        assertTrue(MemberProfileRules.checkAllowedProfileFields(Set.of("memberId")).contains("只读字段"));
+        assertTrue(MemberProfileRules.checkAllowedProfileFields(Set.of("email")).contains("只读字段"));
+    }
+
+    @Test
+    void profileEditValidation() {
+        assertNull(MemberProfileRules.checkProfileEdit("远航", "计算机科学", "13800001001", "校友简介"));
+        assertNull(MemberProfileRules.checkProfileEdit(null, "计算机科学", "", ""));
+        assertEquals("请填写昵称", MemberProfileRules.checkProfileEdit("   ", "计算机科学", null, null));
+        assertEquals("昵称最多 32 个字", MemberProfileRules.checkProfileEdit("名".repeat(33), "计算机科学", null, null));
+        assertEquals("请填写院系专业", MemberProfileRules.checkProfileEdit("远航", " ", null, null));
+        assertEquals("院系专业最多 64 个字", MemberProfileRules.checkProfileEdit("远航", "专".repeat(65), null, null));
+        assertEquals("请输入 11 位中国大陆手机号", MemberProfileRules.checkProfileEdit("远航", "计算机科学", "12345", null));
+        assertEquals("个人简介最多 500 个字", MemberProfileRules.checkProfileEdit("远航", "计算机科学", null, "简".repeat(501)));
     }
 }
