@@ -55,6 +55,8 @@ public class SecurityConfig {
         "/share/**",
         // 文章列表、详情、评论列表与阅读计数；点赞、收藏、发表评论在方法上要求 MEMBER_APPROVED（ArticleEndpointSecurityTest 检查）
         "/articles", "/articles/**",
+        // 留言板列表、详情、主题标签与回复列表；发表留言与回复在方法上要求 MEMBER_APPROVED（GuestbookEndpointSecurityTest 检查）
+        "/guestbook", "/guestbook/**",
         "/photos", "/photos/**",
         // 微信服务器的回调（地址校验与推送），靠签名而不是登录态（wechat.service.WechatInboundService）
         "/wechat/callback",

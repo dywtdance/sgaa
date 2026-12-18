@@ -20,12 +20,18 @@ const tabs = [
   { to: '/me', label: '我的', icon: 'user-o' },
 ]
 
+// 留言板不是一级页面（docs/spec/design/mobile/README.md 2.1），从顶栏栏目检索或首页 / 我的进入。
+const channels = [
+  ...tabs,
+  { to: '/guestbook', label: '留言板', icon: 'chat-o' },
+]
+
 // 仅筛选现有导航，不请求内容搜索接口。
 const open = ref(false)
 const route = useRoute()
 watch(() => route.fullPath, () => { open.value = false })
 const query = ref('')
-const matches = computed(() => tabs.filter(tab => tab.label.includes(query.value.trim())))
+const matches = computed(() => channels.filter(tab => tab.label.includes(query.value.trim())))
 </script>
 
 <template>

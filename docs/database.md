@@ -152,7 +152,8 @@ erDiagram
 * **评论合表**：文章评论与留言评论都在 `comment`，用 `target_type` + `target_id` 区分。
 * **先发后审**：新内容 `status = approved`（立即公开）、`review_status = pending`（待复核）；管理员复核后改为 `reviewed`，下架改 `hidden`，可选填 `hide_reason` 随通知发给作者。
 * **作者一律是会员**：后台人员在前台发言用 `sys_user.member_id` 关联的会员账号，前台显示「管理员」或「运营」标记；没有关联会员的后台账号不能在前台发言。
-* **敏感词**：保存前转小写、去空格，唯一索引保证不重复。发表文章评论时逐条匹配，命中即拒绝发布，并提示命中的词（`moderation.service.SensitiveWordService`）。
+* **敏感词**：保存前转小写、去空格（含全角空格），唯一索引保证不重复。发表文章评论、留言板主留言与留言回复时逐条匹配，命中即拒绝发布，并提示命中的词（`moderation.service.SensitiveWordService`）；后台在「留言与评论管理」维护敏感词增删改查（`sensitive-word:manage`）。
+* **留言板与评论治理**：留言板主留言与单层回复只对认证会员开放发布，游客可浏览公开内容；主留言下架后从前台列表、详情、回复列表与回复提交接口彻底隐藏（直接访问返回 404）；后台下架与恢复在同一事务内同步增减 `article.comment_count` 或 `guestbook_post.comment_count`，并向作者写入站内通知（`content.hidden` / `content.restored`）。
 * **文章评论**：只对认证会员开放；文章未上架时既不能发也看不到。前台只列出 `status = approved` 的评论，作者显示「昵称 · 届别」（没有昵称用姓名），关联了在用后台账号的会员显示「管理员」标记。
 * **后台操作日志 `sys_operation_log`**：导出报名名单、下架 / 恢复内容、重置密码、换绑微信、分配角色、修改角色权限等都记一条。会员审核流转记在 `member_audit_log`，不重复记。
 
