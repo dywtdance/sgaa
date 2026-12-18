@@ -23,6 +23,15 @@ class TextRulesTest {
     }
 
     @Test
+    void escapeLikeEscapesWildcardsAndBackslash() {
+        assertEquals("100\\%", TextRules.escapeLike("100%"));
+        assertEquals("a\\_b", TextRules.escapeLike("a_b"));
+        assertEquals("c:\\\\d", TextRules.escapeLike("c:\\d"));
+        assertEquals("返校日", TextRules.escapeLike("返校日"));
+        assertEquals("", TextRules.escapeLike(null));
+    }
+
+    @Test
     void removeWhitespaceRemovesAllKinds() {
         assertEquals("代开发票", TextRules.removeWhitespace("代 开　发\t票\n"));
     }

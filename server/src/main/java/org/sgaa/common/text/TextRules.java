@@ -50,6 +50,25 @@ public final class TextRules {
         return s == null ? 0 : s.codePointCount(0, s.length());
     }
 
+    /**
+     * 转义 LIKE 通配符：{@code \ % _} 前加反斜杠（MySQL、H2 的默认转义字符），让关键词按字面匹配。
+     * MyBatis-Plus 的 {@code like} 会在两侧拼 {@code %}，传入前先调用本方法。
+     */
+    public static String escapeLike(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' || c == '%' || c == '_') {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.toString();
+    }
+
     /** 去掉全部空白（口径同 {@link #isWhitespace(int)}）。 */
     public static String removeWhitespace(String s) {
         if (s == null || s.isEmpty()) {

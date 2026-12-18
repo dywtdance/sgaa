@@ -225,6 +225,11 @@ class PhotoServiceAndAdminTest {
             assertEquals("老照片（修订）", edited.title());
             assertEquals(campusCatId, edited.categoryId());
             assertEquals("disabled", edited.categoryStatus());
+
+            // 更新时省略 sort 保留原值，不重置为 0
+            AdminPhotoDto.Item keptSort = adminPhotoService.update(ADMIN, created.id(), new AdminPhotoDto.SaveRequest(
+                    "老照片（再修订）", campusCatId, photoFile, null, null, null, null), CLIENT);
+            assertEquals(3, keptSort.sort());
         } finally {
             OperatorContext.clear();
         }

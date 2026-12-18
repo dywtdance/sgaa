@@ -1,5 +1,7 @@
 package org.sgaa.common.file;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -60,6 +62,19 @@ public final class FileUrlCodec {
         }
         m.appendTail(sb);
         return sb.toString();
+    }
+
+    /** 富文本里全部占位符引用的存储路径（去重、保持出现顺序），保存前用来核对文件确实存在且用途相符。 */
+    public static Set<String> placeholderPaths(String html) {
+        Set<String> paths = new LinkedHashSet<>();
+        if (html == null || html.isEmpty()) {
+            return paths;
+        }
+        Matcher m = PLACEHOLDER.matcher(html);
+        while (m.find()) {
+            paths.add(m.group(2));
+        }
+        return paths;
     }
 
     private static String trimSlash(String prefix) {

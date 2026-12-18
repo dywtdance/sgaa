@@ -7,7 +7,6 @@ import org.sgaa.article.mapper.ArticleMapper;
 import org.sgaa.article.rule.ArticleViewRules;
 import org.sgaa.common.BizException;
 import org.sgaa.common.redis.RedisCounter;
-import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -51,7 +50,8 @@ public class ArticleViewService {
                     log.debug("同一 IP 阅读计数超限 articleId={} count={}", articleId, count);
                 }
             }
-        } catch (DataAccessException e) {
+        } catch (RuntimeException e) {
+            // 不只 DataAccessException：连接池耗尽、客户端关闭等也可能抛出其他运行时异常，一律降级，避免看文章变成 500
             log.warn("阅读去重不可用，本次不计数 articleId={}", articleId, e);
             return new ArticleDto.ViewResult(false, ArticleQueryService.n(article.getViewCount()));
         }

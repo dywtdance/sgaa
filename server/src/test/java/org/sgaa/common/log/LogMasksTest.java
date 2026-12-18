@@ -12,6 +12,12 @@ class LogMasksTest {
         assertEquals("138****8000", LogMasks.phone("13800138000"));
         assertEquals("", LogMasks.phone(null));
         assertEquals("*****", LogMasks.phone("12345"));
+        assertEquals("******", LogMasks.phone("123456"));
+        // 7 位号码不能前 3 后 4 原样露出（123****4567 会泄露全部数字）
+        assertEquals("*****67", LogMasks.phone("1234567"));
+        assertEquals("******78", LogMasks.phone("12345678"));
+        assertEquals("********90", LogMasks.phone("1234567890"));
+        assertEquals("123****8901", LogMasks.phone("12345678901"));
     }
 
     @Test

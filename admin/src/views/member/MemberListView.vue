@@ -231,7 +231,7 @@ onMounted(load)
   </div>
 
   <form class="filter-bar" @submit.prevent="search">
-    <el-input v-model="query.keyword" placeholder="姓名、登录名、手机号、邮箱或学号" clearable style="width: 260px" @clear="search" />
+    <el-input v-model="query.keyword" :placeholder="canViewContact ? '姓名、登录名、手机号、邮箱或学号' : '姓名、登录名或昵称'" clearable style="width: 260px" @clear="search" />
     <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
       <el-option v-for="(text, code) in memberStatusLabels" :key="code" :label="text" :value="code" />
     </el-select>

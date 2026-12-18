@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.sgaa.article.dto.AdminArticleDto;
 import org.sgaa.article.entity.Article;
@@ -15,6 +16,7 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.PageResult;
 import org.sgaa.common.context.OperatorContext;
+import org.sgaa.common.file.FileUrlCodec;
 import org.sgaa.common.text.TextRules;
 import org.sgaa.common.web.ClientInfo;
 import org.sgaa.site.dto.AdminCategoryDto;
@@ -53,6 +55,8 @@ import lombok.extern.slf4j.Slf4j;
 public class AdminArticleService {
 
     static final String COVER_BIZ_TYPE = "article_cover";
+    static final String CONTENT_BIZ_TYPE = "article_content";
+    public static final String CONTENT_IMAGE_ERROR = "正文图片不存在或用途不符，请重新上传";
     /** 摘要留空时从正文截取的字数。 */
     static final int AUTO_SUMMARY_LENGTH = 120;
 
@@ -74,7 +78,8 @@ public class AdminArticleService {
         if (!st.isEmpty() && !ArticleRules.STATUSES.contains(st)) {
             throw BizException.badRequest("请选择有效的上架状态");
         }
-        String kw = ArticleRules.normalizeKeyword(keyword);
+        // 转义 % _ \，关键词按字面匹配，不能用通配符一次拉出全部文章
+        String kw = TextRules.escapeLike(ArticleRules.normalizeKeyword(keyword));
         Page<Article> result = articles.selectPage(new Page<>(page, size), new LambdaQueryWrapper<Article>()
                 .select(Article.class, f -> !"content_html".equals(f.getColumn()))
                 .eq(!t.isEmpty(), Article::getType, t)
@@ -231,6 +236,7 @@ public class AdminArticleService {
         } else {
             html = content.toStorage(req.contentHtml());
             require(ArticleRules.checkContent(type, html));
+            requireContentImages(html);
             readMinutes = ArticleRules.estimateReadMinutes(html);
         }
         String summary = TextRules.trim(req.summary());
@@ -240,6 +246,20 @@ public class AdminArticleService {
         String author = TextRules.trim(req.authorName());
         return new Prepared(type, title, summary.isEmpty() ? null : summary, categoryId, coverFileId,
                 author.isEmpty() ? null : author, wechatUrl, html, readMinutes);
+    }
+
+    /** 正文里的本站图片（sgaa-file: 占位符）必须是 upload_file 中用途为 article_content 的文件，与封面校验对齐。 */
+    private void requireContentImages(String storedHtml) {
+        Set<String> paths = FileUrlCodec.placeholderPaths(storedHtml);
+        if (paths.isEmpty()) {
+            return;
+        }
+        long matched = files.selectCount(new LambdaQueryWrapper<UploadFile>()
+                .in(UploadFile::getPath, paths)
+                .eq(UploadFile::getBizType, CONTENT_BIZ_TYPE));
+        if (matched < paths.size()) {
+            throw BizException.badRequest(CONTENT_IMAGE_ERROR);
+        }
     }
 
     private Long requireCategory(Long categoryId, Article existing) {

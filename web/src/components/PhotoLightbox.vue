@@ -18,6 +18,7 @@ const EDGE_GUARD_PX = 24
 const SWIPE_THRESHOLD_PX = 48
 
 const closeBtn = ref<HTMLButtonElement | null>(null)
+const dialogEl = ref<HTMLElement | null>(null)
 const dragOffsetX = ref(0)
 const isDragging = ref(false)
 const imageReady = ref(false)
@@ -61,9 +62,35 @@ function close() {
   emit('close')
 }
 
+/** Tab / Shift+Tab 在弹窗内循环，焦点不跑到被遮住的页面上（aria-modal）。 */
+function trapFocus(e: KeyboardEvent) {
+  const root = dialogEl.value
+  if (!root) return
+  const focusable = Array.from(
+    root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  ).filter((el) => !el.matches(':disabled') && el.getClientRects().length > 0)
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  if (!first || !last) {
+    e.preventDefault()
+    return
+  }
+  const active = document.activeElement
+  const outside = !(active instanceof Node) || !root.contains(active)
+  if (e.shiftKey && (outside || active === first)) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && (outside || active === last)) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (!props.open) return
-  if (e.key === 'Escape') {
+  if (e.key === 'Tab') {
+    trapFocus(e)
+  } else if (e.key === 'Escape') {
     e.preventDefault()
     close()
   } else if (e.key === 'ArrowLeft') {
@@ -170,6 +197,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open && current"
+      ref="dialogEl"
       class="lightbox"
       role="dialog"
       aria-modal="true"

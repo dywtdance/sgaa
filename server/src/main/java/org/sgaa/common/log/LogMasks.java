@@ -15,15 +15,22 @@ public final class LogMasks {
     private LogMasks() {
     }
 
-    /** 13800138000 → 138****8000；长度不足 7 的全部打码。 */
+    /**
+     * 13800138000 → 138****8000。保留前 3 后 4 位要求中间至少遮住 4 位（11 位及以上）；
+     * 7 到 10 位（如座机号）只留后 2 位，否则前 3 加后 4 会把 7 位号码原样露出；不足 7 位的全部打码。
+     */
     public static String phone(String phone) {
         if (phone == null || phone.isEmpty()) {
             return "";
         }
-        if (phone.length() < 7) {
-            return "*".repeat(phone.length());
+        int n = phone.length();
+        if (n < 7) {
+            return "*".repeat(n);
         }
-        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+        if (n < 11) {
+            return "*".repeat(n - 2) + phone.substring(n - 2);
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(n - 4);
     }
 
     /** zhangmy@alumni.example → z***@alumni.example */

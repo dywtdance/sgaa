@@ -35,12 +35,13 @@ public class AdminMemberController {
     @GetMapping
     @PreAuthorize("hasAuthority('member:view')")
     public ApiResponse<PageResult<AdminMemberDto.Item>> page(
+            @AuthenticationPrincipal AdminPrincipal me,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Integer gradYear,
             @RequestParam(defaultValue = "1") @Min(1) long page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) long size) {
-        return ApiResponse.ok(service.page(keyword, status, gradYear, page, size));
+        return ApiResponse.ok(service.page(me, keyword, status, gradYear, page, size));
     }
 
     @GetMapping("/{id}")

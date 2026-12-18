@@ -27,7 +27,8 @@ public final class AdminSiteSettingDto {
             String secretaryEmail,
             Long wechatQrFileId,
             String reviewEtaText,
-            boolean showStats) {
+            // 用包装类型 + @NotNull：漏传时报错，而不是按 false 静默关闭统计展示
+            @NotNull(message = "请选择是否展示统计数据") Boolean showStats) {
     }
 
     public record BannerView(boolean enabled, String style, int autoplaySeconds, String headlinePrefix,
@@ -35,7 +36,7 @@ public final class AdminSiteSettingDto {
     }
 
     public record BannerRequest(
-            boolean enabled,
+            @NotNull(message = "请选择是否启用首页轮播") Boolean enabled,
             @NotBlank(message = "请选择轮播样式") String style,
             @NotNull(message = "请填写轮播间隔") Integer autoplaySeconds,
             String headlinePrefix,

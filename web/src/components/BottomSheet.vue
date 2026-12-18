@@ -7,7 +7,8 @@ const show = defineModel<boolean>('show', { required: true })
 const close = ref<HTMLButtonElement>()
 const offset = ref(0)
 const height = ref('85vh')
-let startY = 0
+// 只有在顶栏内开始的触摸才算下滑关闭；为 null 表示没有对应的 touchstart。
+let startY: number | null = null
 let opener: HTMLElement | null = null
 let scroll = 0
 let currentUrl = ''
@@ -44,6 +45,18 @@ function restore() {
   opener.focus({ preventScroll: true })
 }
 
+function onTouchStart(event: TouchEvent) {
+  startY = event.touches[0]?.clientY ?? null
+}
+
+function onTouchEnd(event: TouchEvent) {
+  const begin = startY
+  startY = null
+  const end = event.changedTouches[0]?.clientY
+  if (begin === null || end === undefined) return
+  if (end - begin >= 50) show.value = false
+}
+
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape') show.value = false
   if (event.key !== 'Tab') return
@@ -66,8 +79,7 @@ function onKey(event: KeyboardEvent) {
     :aria-label="title" aria-modal="true" :tabindex="-1" @keydown="onKey"
     @open="focusClose" @closed="restore">
     <header class="sheet__header"
-      @touchstart.passive="startY = $event.touches[0].clientY"
-      @touchend.passive="show = $event.changedTouches[0].clientY - startY < 50">
+      @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd" @touchcancel.passive="startY = null">
       <h2>{{ title }}</h2>
       <button ref="close" type="button" class="icon-button" aria-label="关闭" @click="show = false">
         <Icon name="cross" aria-hidden="true" />
