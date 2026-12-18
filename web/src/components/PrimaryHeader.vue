@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// 一级页面顶栏（sgaa/design/mobile/README.md 2.2）：左侧站名，右侧通知铃铛（带未读角标）。
-// 搜索随搜索功能上线；游客的全站公告随公告功能上线，在此之前铃铛只对已登录会员显示。
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Icon } from 'vant'
+import { useRoute } from 'vue-router'
+import EmptyState from './EmptyState.vue'
+import BottomSheet from './BottomSheet.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
@@ -10,15 +11,58 @@ const auth = useAuthStore()
 const notifications = useNotificationStore()
 
 const bellLabel = computed(() => (notifications.unread > 0 ? `通知，${notifications.unread} 条未读` : '通知'))
+
+const tabs = [
+  { to: '/', label: '首页', icon: 'home-o' },
+  { to: '/photos', label: '照片', icon: 'photo-o' },
+  { to: '/articles', label: '文章', icon: 'description-o' },
+  { to: '/events', label: '活动', icon: 'calendar-o' },
+  { to: '/me', label: '我的', icon: 'user-o' },
+]
+
+// 仅筛选现有导航，不请求内容搜索接口。
+const open = ref(false)
+const route = useRoute()
+watch(() => route.fullPath, () => { open.value = false })
+const query = ref('')
+const matches = computed(() => tabs.filter(tab => tab.label.includes(query.value.trim())))
 </script>
 
 <template>
   <header class="primary-header">
-    <RouterLink to="/" class="primary-header__brand">SGAA 校友会</RouterLink>
-    <RouterLink v-if="auth.loggedIn" to="/me/notifications" class="primary-header__bell" :aria-label="bellLabel">
-      <Icon name="bell" size="22" :badge="notifications.badge" aria-hidden="true" />
+    <div class="glass-nav" aria-hidden="true" />
+    <RouterLink to="/" class="brand" aria-label="韶关学院校友会 首页">
+      <img src="/rings.svg" alt="" width="32" height="32" />
+      韶关学院校友会
     </RouterLink>
+    <nav aria-label="主导航">
+      <RouterLink v-for="tab in tabs" :key="tab.to" :to="tab.to">
+        <Icon :name="tab.icon" aria-hidden="true" />
+        {{ tab.label }}
+      </RouterLink>
+    </nav>
+    <div class="actions">
+      <button class="icon-button" type="button" aria-label="查找栏目" aria-haspopup="dialog"
+        @click="query = ''; open = true">
+        <Icon name="search" aria-hidden="true" />
+      </button>
+      <RouterLink v-if="auth.loggedIn" to="/me/notifications" class="icon-button" :aria-label="bellLabel">
+        <Icon name="bell" :badge="notifications.badge" aria-hidden="true" />
+      </RouterLink>
+      <RouterLink v-else to="/login" class="login">登录</RouterLink>
+    </div>
   </header>
+  <BottomSheet v-model:show="open" title="查找栏目">
+    <input v-model="query" type="search" aria-label="栏目名称" placeholder="输入栏目名称" />
+    <RouterLink v-for="tab in matches" :key="tab.to" :to="tab.to" class="jump" @click="open = false">
+      <Icon :name="tab.icon" aria-hidden="true" />
+      {{ tab.label }}
+      <Icon name="arrow" aria-hidden="true" />
+    </RouterLink>
+    <EmptyState v-if="!matches.length" image="search" description="没有找到这个栏目">
+      <button class="login" type="button" @click="query = ''">清除搜索</button>
+    </EmptyState>
+  </BottomSheet>
 </template>
 
 <style scoped>
@@ -29,24 +73,157 @@ const bellLabel = computed(() => (notifications.unread > 0 ? `通知，${notific
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
-  padding: 0 var(--space-2) 0 var(--space-4);
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1px solid var(--border-hairline);
+  height: calc(var(--top-bar) + var(--safe-top));
+  padding: var(--safe-top) 10px 0 var(--gutter);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
 }
 
-.primary-header__brand {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--text-strong);
+.glass-nav {
+  display: none;
+}
+
+a {
+  color: inherit;
   text-decoration: none;
 }
 
-.primary-header__bell {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--text-primary);
+.brand, .actions, .login, .jump {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.brand {
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.login {
+  justify-content: center;
+  min-width: 44px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+nav {
+  display: flex;
+  position: fixed;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--paper);
+  box-shadow: 0 -1px var(--line);
+}
+
+nav a {
+  flex: 1;
+  height: var(--tab-bar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+nav .van-icon {
+  font-size: 24px;
+}
+
+nav [aria-current="page"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+input {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 16px;
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+.jump {
+  gap: 12px;
+  min-height: 50px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.jump .van-icon {
+  font-size: var(--fs-lg);
+}
+
+.jump .van-icon:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+@media (hover: hover) {
+  a:hover {
+    color: var(--accent-d);
+  }
+}
+
+@media (min-width: 1024px) {
+  .primary-header {
+    top: 16px;
+    margin: 16px auto 0;
+    width: min(1200px, 100% - 40px);
+    padding-inline: 22px;
+    background: none;
+    border: 0;
+  }
+
+  .glass-nav {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  nav {
+    position: static;
+    background: none;
+    box-shadow: none;
+    gap: 8px;
+    padding-bottom: 0;
+  }
+
+  nav a {
+    position: relative;
+    min-width: 72px;
+    height: 48px;
+    color: var(--ink2);
+    font-size: var(--fs-base);
+  }
+
+  nav [aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    bottom: 1px;
+    width: 22px;
+    height: 2px;
+    background: currentColor;
+  }
+
+  nav .van-icon {
+    display: none;
+  }
 }
 </style>

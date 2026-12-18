@@ -1,49 +1,184 @@
-/* 全局基础样式。Vant 主题色映射到设计变量。 */
 :root {
-  --van-primary-color: var(--accent);
+  --gutter: 16px;
+  --section-gap: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --top-bar: 52px;
+  --tab-bar: 56px;
+
+  --van-base-font: var(--sans);
   --van-danger-color: var(--accent);
-  --van-text-color: var(--text-primary);
-  --van-text-color-2: var(--text-muted);
-  --van-background: var(--bg-page);
-  --van-font-size-sm: var(--fs-xs);
-  --van-font-size-md: var(--fs-sm);
-  --van-font-size-lg: var(--fs-base);
-  /* 底部标签栏：56px，文字 13px（sgaa/design/mobile/README.md 2.1 节） */
-  --van-tabbar-height: 56px;
-  --van-tabbar-item-font-size: var(--fs-xs);
-  --van-tabbar-item-icon-size: 24px;
-  --van-tabbar-item-active-color: var(--accent);
+  --van-text-color-3: var(--muted);
+  --van-border-color: var(--line);
+  --van-font-size-xs: var(--fs-xs);
+  --van-font-size-sm: var(--fs-sm);
+  --van-font-size-md: var(--fs-base);
+  --van-font-size-lg: var(--fs-md);
+  --van-radius-lg: var(--r-lg);
+  --van-button-radius: var(--r-md);
+  --van-button-default-height: 46px;
+  --van-button-default-border-color: var(--line2);
+  --van-button-small-height: 44px;
+  --van-button-disabled-opacity: 1;
+  --van-empty-description-font-size: var(--fs-sm);
+  --van-empty-description-color: var(--ink2);
+  --van-cell-value-color: var(--muted);
+  --van-badge-font-size: var(--fs-xs);
+  --van-badge-background: var(--accent);
+  --van-field-placeholder-text-color: var(--muted);
+  --van-field-error-message-font-size: var(--fs-xs);
+  --van-field-required-mark-color: var(--accent);
+  --van-field-word-limit-color: var(--muted);
+  --van-list-text-color: var(--ink2);
 }
 
-*,
-*::before,
-*::after {
+.wechat {
+  --safe-top: 0px;
+}
+
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
-html,
+html {
+  background: var(--bg);
+  scroll-padding-block: calc(var(--top-bar) + var(--safe-top) + 24px) calc(var(--tab-bar) + env(safe-area-inset-bottom));
+}
+
 body {
   margin: 0;
-  background: var(--bg-page);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-base);
-  line-height: 1.6;
+  color: var(--ink);
+  font: var(--fs-base)/1.7 var(--sans);
   -webkit-text-size-adjust: 100%;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+body :focus-visible, body [class*="van-"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .page {
   min-height: 100vh;
+  min-height: 100svh;
 }
 
-/* 给固定在底部的标签栏和安全区留出空间 */
+/* 非首屏的辅助文字直接落在等高线上，衬白以保证线条穿过时的对比度。 */
+.page--reading {
+  background: rgba(255,255,255,.36);
+}
+
 .page--with-tabbar {
-  padding-bottom: calc(var(--van-tabbar-height) + env(safe-area-inset-bottom));
+  min-height: calc(100svh - var(--top-bar) - var(--safe-top));
+  padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
 }
 
-/* 当前标签加粗 */
-.app-tabbar .van-tabbar-item--active {
+.container {
+  width: min(1200px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.rich-content {
+  max-width: 720px;
+  margin-inline: auto;
+  font: var(--fs-md)/1.75 var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.rich-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ochre);
+  font-size: var(--fs-sm);
   font-weight: 600;
+  letter-spacing: .08em;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: currentColor;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.van-button {
+  font-weight: 600;
+  transition: background-color .2s, border-color .2s, transform .25s var(--ease-out);
+}
+
+.van-button--disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  border-color: var(--line2);
+  background: var(--bg);
+}
+
+@media (hover: hover) {
+  .icon-button:hover {
+    color: var(--accent);
+  }
+
+  .van-button--primary:not(:disabled, .van-button--loading, .van-button--plain):hover {
+    background-color: var(--accent-d);
+    border-color: var(--accent-d);
+  }
+
+  .van-button--default:not(:disabled, .van-button--loading):hover {
+    border-color: var(--accent);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .van-button:not(:disabled, :active, .van-button--loading):hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (min-width: 681px) {
+  :root {
+    --gutter: 20px;
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --section-gap: 96px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --top-bar: 64px;
+    --tab-bar: 0px;
+  }
+
+  .page--with-tabbar {
+    min-height: calc(100svh - var(--top-bar) - var(--safe-top) - 16px);
+    padding-bottom: 0;
+  }
 }
 
 /* 只给读屏软件读的文字 */
@@ -63,9 +198,8 @@ body {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -78,11 +212,25 @@ body {
 }
 
 .auth-page .van-cell-group__title {
+  color: var(--ink2);
   padding-top: var(--space-4);
 }
 
 .auth-page .van-field {
   min-height: 44px;
+}
+
+.auth-page .van-field:has(input) {
+  align-items: center;
+  padding-block: 0;
+}
+
+.auth-page input.van-field__control {
+  min-height: 44px;
+}
+
+.auth-page .van-field:has(.van-field__button) {
+  padding-block: 8px;
 }
 
 .auth-page__actions {
@@ -131,8 +279,23 @@ body {
   color: var(--text-secondary);
 }
 
+.auth-page a, .auth-page .van-checkbox {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .auth-page a {
+  justify-content: center;
+  min-width: 44px;
   color: var(--accent);
   text-decoration: none;
 }
 
+@media (max-width: 380px) {
+  /* 验证码和发送按钮同排时，为完整的六位数字留出空间。 */
+  .auth-page .van-field:has(.van-field__button) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
