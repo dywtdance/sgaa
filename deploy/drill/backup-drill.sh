@@ -110,7 +110,7 @@ check "对象已写入私有桶（mc stat ${key}）" mc stat "drill/$bucket/$key
 check "匿名访问对象被拒绝（HTTP 403）" bash -c "[[ \$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/$bucket/$key) == 403 ]]"
 # 用服务器上那把“只能上传”的密钥访问，返回 HTTP 状态码
 put_key_status() {  # $1 = 方法，$2 = 对象路径
-    echo x | curl -s -o /dev/null -w '%{http_code}' -X "$1" $([[ "$1" == PUT ]] && echo -T -) \
+    curl -s -o /dev/null -w '%{http_code}' -X "$1" \
         --aws-sigv4 "aws:amz:us-east-1:s3" -K "$work/backup-cos.curlrc" "http://127.0.0.1:9000/$bucket/$2"
 }
 check "服务器上的备份密钥不能下载备份（403）" test "$(put_key_status GET "$key")" = 403

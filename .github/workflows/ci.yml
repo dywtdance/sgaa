@@ -64,6 +64,8 @@ jobs:
           export SGAA_ADMIN_JWT_SECRET="$(openssl rand -base64 48)"
           export SGAA_SECRET_KEY="$(openssl rand -base64 32)"
           docker compose up -d --wait --wait-timeout 120
+          # Compose 密码只在这一步有效，下一步直接复用容器 ID。
+          echo "DRILL_MYSQL_CONTAINER=$(docker compose ps -q mysql)" >> "$GITHUB_ENV"
           docker compose exec -T redis redis-cli ping | grep -qx PONG
           java -jar server/target/sgaa-server-*.jar --spring.profiles.active=dev > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
@@ -101,7 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq age > /dev/null
-          DRILL_MYSQL_CONTAINER="$(docker compose ps -q mysql)" DRILL_SOURCE_DB=sgaa_dev \
+          DRILL_SOURCE_DB=sgaa_dev \
             DRILL_REPORT="$RUNNER_TEMP/drill-backup.md" bash deploy/drill/backup-drill.sh
 
   # 第 15 步验收 1：Nginx 配置语法、HTTPS 安全头、acme.sh 签发与续期（测试 CA Pebble，deploy/drill/https-drill.sh）
