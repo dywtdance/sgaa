@@ -3,22 +3,12 @@
 // 展示品牌标识、校友会名称、关于我们/加入我们/联系我们/隐私政策链接、秘书处邮箱、公众号二维码（配置时）、版权行，
 // 以及已配置的 ICP / 公安联网备案号（没有备案信息时不渲染备案行）。
 import { computed, onMounted, ref } from 'vue'
-import { siteApi, type SiteBrand, type SiteFooter } from '@/api/site'
+import { DEFAULT_SITE_NAME, siteApi, type SiteBrand, type SiteFooter } from '@/api/site'
 
-let footerPromise: Promise<SiteFooter | null> | null = null
+const footer = ref<SiteFooter | null>(siteApi.footerSnapshot())
+const brand = ref<SiteBrand | null>(siteApi.brandSnapshot())
 
-function loadFooter(): Promise<SiteFooter | null> {
-  footerPromise ??= siteApi.footer().catch(() => {
-    footerPromise = null
-    return null
-  })
-  return footerPromise
-}
-
-const footer = ref<SiteFooter | null>(null)
-const brand = ref<SiteBrand | null>(null)
-
-const siteName = computed(() => brand.value?.siteName || 'SGAA 校友会')
+const siteName = computed(() => brand.value?.siteName?.trim() || DEFAULT_SITE_NAME)
 const secretaryEmail = computed(() => brand.value?.secretaryEmail || '')
 const qrUrl = computed(() => brand.value?.wechatQrUrl || null)
 const icp = computed(() => footer.value?.icpNumber.trim() ?? '')
@@ -27,8 +17,8 @@ const year = new Date().getFullYear()
 
 onMounted(async () => {
   const [f, b] = await Promise.all([
-    loadFooter(),
-    siteApi.brandCached().catch(() => null),
+    siteApi.footerCached().catch(() => footer.value),
+    siteApi.brandCached().catch(() => brand.value),
   ])
   footer.value = f
   brand.value = b

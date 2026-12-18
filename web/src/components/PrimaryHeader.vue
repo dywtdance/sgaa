@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Icon } from 'vant'
 import { useRoute } from 'vue-router'
 import EmptyState from './EmptyState.vue'
 import BottomSheet from './BottomSheet.vue'
+import { DEFAULT_SITE_NAME, siteApi, type SiteBrand } from '@/api/site'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
 const auth = useAuthStore()
 const notifications = useNotificationStore()
+
+const brand = ref<SiteBrand | null>(siteApi.brandSnapshot())
+const siteName = computed(() => brand.value?.siteName?.trim() || DEFAULT_SITE_NAME)
+
+onMounted(async () => {
+  brand.value = await siteApi.brandCached().catch(() => brand.value)
+})
 
 const bellLabel = computed(() => (notifications.unread > 0 ? `通知，${notifications.unread} 条未读` : '通知'))
 
@@ -41,9 +49,9 @@ const matches = computed(() => channels.filter(tab => tab.label.includes(query.v
 <template>
   <header class="primary-header">
     <div class="glass-nav" aria-hidden="true" />
-    <RouterLink to="/" class="brand" aria-label="韶关学院校友会 首页">
+    <RouterLink to="/" class="brand" :aria-label="`${siteName} 首页`">
       <img src="/rings.svg" alt="" width="32" height="32" />
-      韶关学院校友会
+      <span class="brand__name">{{ siteName }}</span>
     </RouterLink>
     <nav aria-label="主导航">
       <RouterLink v-for="tab in tabs" :key="tab.to" :to="tab.to">
@@ -106,9 +114,24 @@ a {
 
 .brand {
   gap: 8px;
+  min-width: 0;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: .02em;
+}
+
+.brand img {
+  flex-shrink: 0;
+}
+
+.brand__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  flex-shrink: 0;
 }
 
 .login {
