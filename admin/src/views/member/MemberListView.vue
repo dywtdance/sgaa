@@ -15,6 +15,9 @@ import {
   type MemberStatus,
 } from '@/api/members'
 import type { TempPassword } from '@/api/system'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import TempPasswordDialog from '@/components/TempPasswordDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime, label } from '@/utils/labels'
@@ -220,15 +223,11 @@ function snapshotLines(snapshot: string | null): string[] {
   }
 }
 
-const statusClass = (s: MemberStatus) => `member-status member-status--${s}`
-
 onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">会员审核</h1>
-  </div>
+  <PageHeader title="会员审核" description="核对校友认证申请，通过或驳回；也可停用、恢复会员与重置密码。" />
 
   <form class="filter-bar" @submit.prevent="search">
     <el-input v-model="query.keyword" :placeholder="canViewContact ? '姓名、登录名、手机号、邮箱或学号' : '姓名、登录名或昵称'" clearable style="width: 260px" @clear="search" />
@@ -240,10 +239,11 @@ onMounted(load)
   </form>
 
   <div class="panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的会员" @row-click="openDetail">
+    <el-table v-loading="loading" :data="rows" row-key="id" class="member-table" @row-click="openDetail">
+      <template #empty><EmptyState :description="query.status === 'pending' ? '暂无待审核的认证申请' : '没有符合条件的会员'" compact /></template>
       <el-table-column label="姓名" min-width="100">
         <template #default="{ row }">
-          {{ row.realName }}
+          <strong class="member-name">{{ row.realName }}</strong>
           <div class="muted">{{ row.username }}</div>
         </template>
       </el-table-column>
@@ -256,9 +256,9 @@ onMounted(load)
           <div v-if="row.email" class="muted">{{ row.email }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <span :class="statusClass(row.status)">{{ memberStatusLabels[row.status as MemberStatus] }}</span>
+          <StatusTag :status="row.status" :label="memberStatusLabels[row.status as MemberStatus]" />
         </template>
       </el-table-column>
       <el-table-column label="提交时间" width="150">
@@ -266,7 +266,7 @@ onMounted(load)
       </el-table-column>
       <el-table-column label="操作" width="90">
         <template #default="{ row }">
-          <el-button link type="primary" @click.stop="openDetail(row)">{{ row.status === 'pending' && auth.can('member:audit') ? '审核' : '查看' }}</el-button>
+          <el-button link type="primary" class="member-open" @click.stop="openDetail(row)">{{ row.status === 'pending' && auth.can('member:audit') ? '审核' : '查看' }}</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -287,7 +287,7 @@ onMounted(load)
   <el-drawer v-model="drawerOpen" :title="detail ? `${detail.realName} · ${detail.gradYear} 届` : ''" size="min(560px, 100vw)">
     <template v-if="detail">
       <div class="detail-status">
-        <span :class="statusClass(detail.status)">{{ memberStatusLabels[detail.status] }}</span>
+        <StatusTag :status="detail.status" :label="memberStatusLabels[detail.status]" />
         <span v-if="detail.status === 'rejected' && detail.rejectReason" class="muted">原因：{{ detail.rejectReason }}</span>
       </div>
 
@@ -346,33 +346,13 @@ onMounted(load)
 </template>
 
 <style scoped>
-.member-status {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  white-space: nowrap;
+.member-table :deep(.el-table__row) {
+  cursor: pointer;
 }
 
-.member-status--pending {
-  color: var(--warn-text);
-  background: var(--warn-bg);
-}
-
-.member-status--approved {
-  color: var(--ok-text);
-  background: var(--ok-bg);
-}
-
-.member-status--rejected {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.member-status--disabled {
-  color: var(--off-text);
-  background: var(--off-bg);
+.member-name {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .detail-status {

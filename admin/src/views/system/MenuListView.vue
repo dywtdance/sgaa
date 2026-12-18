@@ -9,6 +9,8 @@ import { menuIcon, menuIcons } from '@/components/menuIcons'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { permissionLabels } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const auth = useAuthStore()
 const canEdit = computed(() => auth.can('menu:edit'))
@@ -94,13 +96,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">菜单管理</h1>
-  </div>
-  <p class="muted menu-hint">可调整菜单名称、分组、排序和侧边栏显示；停用的菜单对所有账号隐藏。</p>
+  <PageHeader title="菜单管理" description="调整菜单名称、分组、排序和侧边栏显示；停用的菜单对所有账号隐藏。" />
 
   <div class="panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" default-expand-all empty-text="没有菜单">
+    <el-table v-loading="loading" :data="rows" row-key="id" default-expand-all>
+      <template #empty><EmptyState description="还没有菜单" compact /></template>
       <el-table-column label="名称" min-width="180">
         <template #default="{ row }">
           <span class="menu-name">
@@ -169,9 +169,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.menu-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-}
 
 .menu-name {
   display: inline-flex;

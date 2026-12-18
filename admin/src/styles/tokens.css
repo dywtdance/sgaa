@@ -1,43 +1,49 @@
 /*
- * 设计变量。权威出处是原型仓库 DESIGN.md 第 3 节，数值取自原型 styles.css 的 :root。
- * 修改设计变量时先改 DESIGN.md，再同步这里和 web/src/styles/tokens.css。
+ * 管理后台设计变量 · 方向 A（暖纸丹霞编辑风）。
+ * 色板与字体栈承接 docs/spec/DESIGN.md 第 3 节和 web/src/styles/tokens.css；
+ * 后台为长时间盯表格的运营场景，页面底色取更暖一档的 #f7f3ec、容器取象牙白 #fffdf9（决策记录见 PROMPTS.md）。
+ * 下方“语义别名”供既有页面沿用，新代码优先用方向 A 的短名称。
  */
 :root {
-  --bg-page: #f6f5f4;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f7f6f5;
-  --bg-muted: #efedeb;
-  --border-hairline: #e9e6e3;
-  --border-strong: #d4cfca;
-  --text-primary: #1c1919;
-  --text-secondary: #524d4d;
-  --text-muted: #696363;
-  --accent: #d7191a;
-  --accent-hover: #b81415;
-  --accent-soft: #fcf1f1;
-  --ok-text: #15803d;
-  --ok-bg: #ecfdf3;
-  --warn-text: #b45309;
-  --warn-bg: #fffbeb;
-  --off-text: #57534e;
-  --off-bg: #f3f3f2;
-  --text-strong: var(--text-primary);
-  --text: #2e2a2a;
-  --border-color: var(--border-hairline);
-  --shadow-sm: 0 1px 4px rgba(28, 25, 25, 0.04);
-  --shadow-md: 0 12px 32px rgba(28, 25, 25, 0.08);
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-pill: 999px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-  --space-8: 48px;
+  /* ---- 方向 A 色板 ---- */
+  --bg: #f7f3ec;
+  --paper: #fffdf9;
+  --paper-2: #fbf8f2;
+  --ink: #1c1917;
+  --ink2: #57534e;
+  --muted: #6b645c;
+  --line: #e7e2d9;
+  --line2: #d9d2c6;
+  --line-soft: #efeae1;
+  --accent: #b3361f;
+  --accent-d: #972c18;
+  --accent-soft: #f7e9e4;
+  --accent-ring: rgba(179, 54, 31, 0.16);
+  --ochre: #8a581c;
+  --ochre-soft: #f6ecdc;
+
+  /* 状态色：低饱和暖调，文字与底色对比度均 >= 4.5:1 */
+  --ok-text: #2f6b3a;
+  --ok-bg: #e9f1e3;
+  --ok-dot: #4e8a55;
+  --warn-text: #8a581c;
+  --warn-bg: #f8eedb;
+  --warn-dot: #c48a35;
+  --danger-text: #a2311c;
+  --danger-bg: #f7e6e0;
+  --danger-dot: #b3361f;
+  --info-text: #3f5a6b;
+  --info-bg: #e8eef0;
+  --info-dot: #6a8797;
+  --off-text: #5f5850;
+  --off-bg: #efebe4;
+  --off-dot: #a59c90;
+
+  /* ---- 字体 ---- */
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, "SimSun", serif;
+  --num: "SF Pro Text", "Segoe UI", -apple-system, "PingFang SC", sans-serif;
+
   /* 字号阶（UI 最小 13px） */
   --fs-xs: 13px;
   --fs-sm: 14px;
@@ -46,7 +52,51 @@
   --fs-lg: 20px;
   --fs-xl: 24px;
   --fs-2xl: 30px;
+
+  /* ---- 圆角、阴影、动效 ---- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --sh1: 0 1px 2px rgba(70, 45, 25, 0.05), 0 2px 10px rgba(70, 45, 25, 0.045);
+  --sh2: 0 2px 6px rgba(70, 45, 25, 0.08), 0 22px 44px -16px rgba(70, 45, 25, 0.26);
+  --sh-pop: 0 8px 28px -8px rgba(70, 45, 25, 0.22), 0 2px 6px rgba(70, 45, 25, 0.06);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-num: "SF Pro Text", "Segoe UI", "PingFang SC", -apple-system, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* 布局 */
+  --aside-w: 232px;
+  --aside-w-collapsed: 68px;
+  --header-h: 60px;
+
+  /* ---- 语义别名（既有页面沿用） ---- */
+  --bg-page: var(--bg);
+  --bg-surface: var(--paper);
+  --bg-subtle: var(--paper-2);
+  --bg-muted: #f3eee5;
+  --border-hairline: var(--line);
+  --border-strong: var(--line2);
+  --border-color: var(--line);
+  --text-primary: var(--ink);
+  --text-strong: var(--ink);
+  --text: #2b2622;
+  --text-secondary: var(--ink2);
+  --text-muted: var(--muted);
+  --accent-hover: var(--accent-d);
+  --shadow-sm: var(--sh1);
+  --shadow-md: var(--sh2);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-pill: 999px;
+  --font-sans: var(--sans);
+  --font-serif: var(--serif);
+  --font-num: var(--num);
 }

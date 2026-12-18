@@ -5,6 +5,8 @@ import { ElMessage } from 'element-plus'
 import { errorMessage } from '@/api/http'
 import { operationLogApi, type OperationLog } from '@/api/system'
 import { actionLabels, formatTime, label, moduleLabels } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const query = reactive({ module: '', action: '', range: null as [string, string] | null, page: 1, size: 20 })
 const rows = ref<OperationLog[]>([])
@@ -49,9 +51,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">操作日志</h1>
-  </div>
+  <PageHeader title="操作日志" description="后台每一次新建、修改、审核与上下架都会留痕，可按模块、动作和时间查询。" />
 
   <form class="filter-bar" @submit.prevent="search">
     <el-select v-model="query.module" placeholder="全部模块" clearable style="width: 150px" @change="search">
@@ -72,7 +72,8 @@ onMounted(load)
   </form>
 
   <div class="panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有记录">
+    <el-table v-loading="loading" :data="rows" row-key="id">
+      <template #empty><EmptyState description="没有符合条件的操作记录" compact /></template>
       <el-table-column label="时间" width="150">
         <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
       </el-table-column>

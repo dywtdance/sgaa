@@ -10,6 +10,8 @@ import StatusTag from '@/components/StatusTag.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const SCOPE_LABELS: Record<CategoryScope, string> = {
   article: '文章',
@@ -153,11 +155,9 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">分类管理</h1>
+  <PageHeader title="分类管理" description="按板块维护筛选分类与留言板主题标签；排序值越小越靠前，停用后已有内容不受影响。">
     <el-button v-if="canManage" type="primary" class="cat-primary-btn" @click="openCreate">新建分类</el-button>
-  </div>
-  <p class="muted cat-hint">按板块维护筛选分类与留言板主题标签；排序值越小越靠前，停用后已有内容不受影响。</p>
+  </PageHeader>
 
   <form class="filter-bar cat-filter" @submit.prevent="load">
     <el-select v-model="query.scope" placeholder="全部板块" clearable style="width: 150px" @change="load">
@@ -175,13 +175,14 @@ onMounted(load)
   </form>
 
   <div v-loading="loading" class="panel">
-    <el-table v-if="!narrow" :data="rows" row-key="id" empty-text="暂无分类">
+    <el-table v-if="!narrow" :data="rows" row-key="id">
+      <template #empty><EmptyState description="还没有符合条件的分类" compact /></template>
       <el-table-column label="板块" width="88">
         <template #default="{ row }">{{ SCOPE_LABELS[row.scope as CategoryScope] ?? row.scope }}</template>
       </el-table-column>
       <el-table-column label="分类名称" prop="name" min-width="140" />
       <el-table-column label="排序" prop="sort" width="70" />
-      <el-table-column label="状态" width="90">
+      <el-table-column label="状态" width="104">
         <template #default="{ row }"><StatusTag :status="row.status" /></template>
       </el-table-column>
       <el-table-column label="更新时间" width="148">
@@ -191,7 +192,7 @@ onMounted(load)
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link :type="row.status === 'enabled' ? 'warning' : 'success'" @click="toggleStatus(row)">
+            <el-button link :type="row.status === 'enabled' ? 'default' : 'primary'" @click="toggleStatus(row)">
               {{ row.status === 'enabled' ? '停用' : '启用' }}
             </el-button>
           </div>
@@ -200,7 +201,7 @@ onMounted(load)
     </el-table>
 
     <div v-else class="cat-cards">
-      <p v-if="!rows.length" class="cat-empty muted">暂无分类</p>
+      <EmptyState v-if="!rows.length && !loading" description="还没有符合条件的分类" compact />
       <article v-for="row in rows" :key="row.id" class="cat-card">
         <div class="cat-card__top">
           <div class="cat-card__title">
@@ -215,7 +216,7 @@ onMounted(load)
         </div>
         <div v-if="canManage" class="cat-card__actions">
           <el-button size="small" plain @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" plain :type="row.status === 'enabled' ? 'warning' : 'success'" @click="toggleStatus(row)">
+          <el-button size="small" plain :type="row.status === 'enabled' ? 'danger' : 'primary'" @click="toggleStatus(row)">
             {{ row.status === 'enabled' ? '停用' : '启用' }}
           </el-button>
         </div>
@@ -259,9 +260,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.cat-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-}
 
 .cat-filter__btns {
   display: flex;
@@ -277,11 +275,6 @@ onMounted(load)
   flex-direction: column;
 }
 
-.cat-empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-}
 
 .cat-card {
   padding: var(--space-4);

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { eventsApi, type EventItem, type Registration } from '@/api/events'
 import { errorMessage } from '@/api/http'
+import EmptyState from '@/components/EmptyState.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
 
@@ -48,9 +49,9 @@ onMounted(load)
 
 <template>
   <el-drawer :model-value="true" title="报名名单与签到" size="min(860px, 100%)" @closed="emit('close')">
-    <h3>{{ event.title }}</h3>
-    <div class="page-head">
-      <strong role="status">已签到 {{ present }} / 共 {{ total }} 人</strong>
+    <h3 class="roster-title">{{ event.title }}</h3>
+    <div class="roster-head">
+      <p class="roster-stat" role="status">已签到 <strong class="num">{{ present }}</strong> / 共 <span class="num">{{ total }}</span> 人</p>
       <div class="row-actions">
         <el-button :disabled="busy" @click="load">刷新</el-button>
         <el-button v-if="auth.can('event:export')" type="primary" :loading="exporting" @click="emit('export')">
@@ -60,7 +61,7 @@ onMounted(load)
     </div>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
     <div v-else v-loading="busy" class="entries">
-      <el-empty v-if="!rows.length && !busy" description="还没有人报名" />
+      <EmptyState v-if="!rows.length && !busy" description="还没有人报名" compact />
       <section v-for="row in rows" :key="row.id">
         <div>
           <strong>{{ row.name }} · {{ row.attendees }} 人</strong>
@@ -82,11 +83,15 @@ onMounted(load)
 </template>
 
 <style scoped>
-h3 { margin: 0 0 16px; overflow-wrap: anywhere; }
-.page-head strong { color: var(--accent); }
+.roster-title { margin: 0 0 12px; color: var(--ink); font-family: var(--serif); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.roster-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper-2); }
+.roster-stat { margin: 0; color: var(--ink2); }
+.roster-stat strong { color: var(--accent); font-size: var(--fs-md); }
 .entries { min-height: 96px; }
 section { display: grid; grid-template-columns: 1fr 2fr 150px; align-items: center; gap: 12px;
-  padding-block: 16px; line-height: 1.8; border-top: 1px solid var(--border-hairline); overflow-wrap: anywhere; }
+  padding-block: 14px; line-height: 1.7; border-top: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+section strong { color: var(--ink); }
 .note { white-space: pre-wrap; }
 .el-switch { min-height: 44px; }
 @media (max-width: 680px) {

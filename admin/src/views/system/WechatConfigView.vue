@@ -7,6 +7,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { errorMessage } from '@/api/http'
 import { wechatConfigApi, type WechatConfigView, type WechatTestResult } from '@/api/wechat'
 import { formatTime } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
 
 const view = ref<WechatConfigView | null>(null)
 const loading = ref(false)
@@ -104,9 +105,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">微信配置</h1>
-  </div>
+  <PageHeader title="微信配置" description="服务号接入参数，用于微信登录与消息推送；密钥加密保存。" />
 
   <el-alert v-if="view && !view.secretKeyReady" type="warning" show-icon :closable="false" class="wx__alert"
     title="服务器尚未配置密钥加密，暂时无法保存，请联系技术人员处理。" />

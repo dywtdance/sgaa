@@ -3,6 +3,7 @@
 // 权限：查看 comment:view；复核/下架/恢复 comment:moderate；敏感词维护 sensitive-word:manage。
 // 下架后内容从所有非管理员前台接口彻底不可见并通知作者，恢复后重新可见；全部写操作写入操作日志。
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { errorMessage } from '@/api/http'
 import {
@@ -18,11 +19,15 @@ import {
   type ReviewStatus,
   type SensitiveWordItem,
 } from '@/api/moderation'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
 
 const auth = useAuthStore()
+const route = useRoute()
 const canViewQueue = computed(() => auth.can('comment:view'))
 const canModerate = computed(() => auth.can('comment:moderate'))
 const canViewWords = computed(() => auth.can('comment:view') || auth.can('sensitive-word:manage'))
@@ -36,7 +41,8 @@ const activeTab = ref<'queue' | 'words'>(canViewQueue.value ? 'queue' : 'words')
 const query = reactive({
   source: '' as '' | ModerationSource,
   status: '' as '' | ModerationStatus,
-  reviewStatus: '' as '' | ReviewStatus,
+  // 工作台的「待复核」入口带 ?review=pending 进来，直接只看待复核
+  reviewStatus: (route.query.review === 'pending' ? 'pending' : '') as '' | ReviewStatus,
   keyword: '',
   page: 1,
   size: 20,
@@ -265,8 +271,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">留言与评论管理</h1>
+  <PageHeader title="留言与评论管理" description="复核校友发布的留言与评论，必要时下架；维护发言敏感词。">
     <div class="mod-tabs" role="tablist" aria-label="治理视图切换">
       <button
         v-if="canViewQueue"
@@ -295,7 +300,7 @@ onMounted(() => {
         <span class="mod-count">{{ words.length }}</span>
       </button>
     </div>
-  </div>
+  </PageHeader>
 
   <!-- 复核队列 -->
   <template v-if="activeTab === 'queue' && canViewQueue">
@@ -330,7 +335,8 @@ onMounted(() => {
     </form>
 
     <div v-loading="loadingQueue" class="panel">
-      <el-table v-if="!compact" :data="rows" :row-key="itemKey" :empty-text="queueEmptyText">
+      <el-table v-if="!compact" :data="rows" :row-key="itemKey">
+        <template #empty><EmptyState :description="queueEmptyText" compact /></template>
         <el-table-column label="内容与来源" min-width="320">
           <template #default="{ row }">
             <div class="mod-content-cell">
@@ -356,12 +362,8 @@ onMounted(() => {
         <el-table-column label="状态" width="145">
           <template #default="{ row }">
             <div class="mod-pills">
-              <span class="pill" :class="`pill--${row.status}`">
-                {{ STATUS_LABELS[row.status as ModerationStatus] }}
-              </span>
-              <span class="pill" :class="`pill--review-${row.reviewStatus}`">
-                {{ REVIEW_LABELS[row.reviewStatus as ReviewStatus] }}
-              </span>
+              <StatusTag :status="row.status" :label="STATUS_LABELS[row.status as ModerationStatus]" />
+              <StatusTag :status="row.reviewStatus" :label="REVIEW_LABELS[row.reviewStatus as ReviewStatus]" />
             </div>
           </template>
         </el-table-column>
@@ -392,7 +394,7 @@ onMounted(() => {
               <el-button
                 v-if="row.status === 'approved'"
                 link
-                type="warning"
+                type="danger"
                 :disabled="!canModerate"
                 :title="canModerate ? '' : '缺少下架权限'"
                 :loading="actingKey === itemKey(row)"
@@ -417,13 +419,13 @@ onMounted(() => {
       </el-table>
 
       <div v-else class="mod-cards">
-        <p v-if="!rows.length" class="mod-empty muted">{{ queueEmptyText }}</p>
+        <EmptyState v-if="!rows.length && !loadingQueue" :description="queueEmptyText" compact />
         <article v-for="row in rows" :key="itemKey(row)" class="mod-card">
           <div class="mod-card__top">
             <span class="mod-source">{{ SOURCE_LABELS[row.source] }}</span>
             <div class="mod-pills">
-              <span class="pill" :class="`pill--${row.status}`">{{ STATUS_LABELS[row.status] }}</span>
-              <span class="pill" :class="`pill--review-${row.reviewStatus}`">{{ REVIEW_LABELS[row.reviewStatus] }}</span>
+              <StatusTag :status="row.status" :label="STATUS_LABELS[row.status]" />
+              <StatusTag :status="row.reviewStatus" :label="REVIEW_LABELS[row.reviewStatus]" />
             </div>
           </div>
           <p class="mod-body">{{ row.content }}</p>
@@ -449,7 +451,7 @@ onMounted(() => {
               v-if="row.status === 'approved'"
               size="small"
               plain
-              type="warning"
+              type="danger"
               :disabled="!canModerate"
               :loading="actingKey === itemKey(row)"
               @click="openHideDialog(row)"
@@ -511,7 +513,8 @@ onMounted(() => {
     </div>
 
     <div v-loading="loadingWords" class="panel">
-      <el-table v-if="!narrow" :data="words" row-key="id" empty-text="暂无敏感词">
+      <el-table v-if="!narrow" :data="words" row-key="id">
+        <template #empty><EmptyState description="还没有添加敏感词" compact /></template>
         <el-table-column prop="word" label="敏感词（标准化）" min-width="220">
           <template #default="{ row }">
             <strong class="word-text">{{ row.word }}</strong>
@@ -550,7 +553,7 @@ onMounted(() => {
       </el-table>
 
       <div v-else class="mod-cards">
-        <p v-if="!words.length" class="mod-empty muted">暂无敏感词</p>
+        <EmptyState v-if="!words.length && !loadingWords" description="还没有添加敏感词" compact />
         <article v-for="row in words" :key="row.id" class="mod-card">
           <div class="mod-card__top">
             <strong class="word-text">{{ row.word }}</strong>
@@ -582,7 +585,7 @@ onMounted(() => {
     />
     <template #footer>
       <el-button @click="hideDialogOpen = false">取消</el-button>
-      <el-button type="warning" :loading="hiding" @click="confirmHide">确认下架</el-button>
+      <el-button type="danger" :loading="hiding" @click="confirmHide">确认下架</el-button>
     </template>
   </el-dialog>
 
@@ -603,33 +606,41 @@ onMounted(() => {
 
 <style scoped>
 .mod-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f3ede3;
 }
 
 .mod-tab {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink2);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+  transition: background-color 0.2s var(--ease-out), color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+
+.mod-tab:hover {
+  color: var(--ink);
 }
 
 .mod-tab--active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--paper);
   color: var(--accent);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(70, 45, 25, 0.08), 0 2px 8px -2px rgba(70, 45, 25, 0.12);
 }
 
 .mod-badge {
@@ -639,6 +650,7 @@ onMounted(() => {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
+  box-sizing: border-box;
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: #fff;
@@ -647,12 +659,13 @@ onMounted(() => {
 }
 
 .mod-count {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--fs-xs);
 }
 
 .mod-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-sm);
 }
 
 .mod-filter__btns {
@@ -682,10 +695,10 @@ onMounted(() => {
 
 .mod-source {
   display: inline-block;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--bg-muted);
-  color: var(--text-primary);
+  padding: 2px var(--space-2);
+  border-radius: 6px;
+  background: var(--ochre-soft);
+  color: var(--ochre);
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -701,7 +714,7 @@ onMounted(() => {
 
 .mod-reason {
   margin: 0;
-  color: var(--warn-text);
+  color: var(--danger-text);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
@@ -725,41 +738,11 @@ onMounted(() => {
   gap: var(--space-1);
 }
 
-.pill {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.pill--approved {
-  color: var(--ok-text);
-  background: var(--ok-bg);
-}
-
-.pill--hidden,
-.pill--review-reviewed {
-  color: var(--off-text);
-  background: var(--off-bg);
-}
-
-.pill--review-pending {
-  color: var(--warn-text);
-  background: var(--warn-bg);
-}
-
 .mod-cards {
   display: flex;
   flex-direction: column;
 }
 
-.mod-empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-}
 
 .mod-card {
   display: flex;

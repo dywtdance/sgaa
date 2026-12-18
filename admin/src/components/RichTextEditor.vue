@@ -153,13 +153,15 @@ async function insertImage() {
 .rte {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  transition: border-color 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
 }
 
 .rte:focus-within {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .rte__toolbar {
@@ -171,39 +173,52 @@ async function insertImage() {
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: #f6f1e8;
 }
 
 .rte__block {
-  height: 36px;
+  height: 34px;
   padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
   font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.rte__block:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .rte__sep {
   width: 1px;
   height: 20px;
   margin: 0 4px;
-  background: var(--border-strong);
+  background: var(--line2);
 }
 
 .rte__btn {
-  min-width: 36px;
-  height: 36px;
+  min-width: 34px;
+  height: 34px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   background: none;
-  color: var(--text-secondary);
+  color: var(--ink2);
+  font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
-  transition: background-color .15s, color .15s;
+  transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+}
+
+.rte__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .rte__btn--bold {
@@ -212,40 +227,43 @@ async function insertImage() {
 
 .rte__btn--italic {
   font-style: italic;
-  font-family: Georgia, serif;
+  font-family: var(--serif);
 }
 
 .rte__btn--underline {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .rte__btn[aria-pressed="true"] {
-  border-color: var(--border-strong);
-  background: var(--bg-surface);
+  border-color: #ebc9bd;
+  background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
 
 .rte__btn:disabled {
-  color: var(--text-muted);
+  color: var(--muted);
   cursor: not-allowed;
-  opacity: .6;
+  opacity: .55;
 }
 
 @media (hover: hover) {
-  .rte__btn:not(:disabled):hover {
-    background: var(--bg-muted);
-    color: var(--text-primary);
+  .rte__btn:not(:disabled):not([aria-pressed="true"]):hover {
+    background: #ede5d8;
+    color: var(--ink);
   }
 }
 
 .rte__body :deep(.rte__content) {
   min-height: 320px;
   max-height: 60vh;
-  padding: 16px 20px;
+  padding: 18px 22px;
   overflow-y: auto;
   outline: none;
-  color: var(--text-primary);
+  background: #fffefb;
+  border-radius: 0 0 var(--r-md) var(--r-md);
+  color: var(--ink);
   font-size: 16px;
   line-height: 1.75;
   overflow-wrap: anywhere;
@@ -257,12 +275,14 @@ async function insertImage() {
 
 .rte__body :deep(h2) {
   margin: 1.4em 0 .5em;
+  font-family: var(--serif);
   font-size: 20px;
   line-height: 1.45;
 }
 
 .rte__body :deep(h3) {
   margin: 1.2em 0 .4em;
+  font-family: var(--serif);
   font-size: 17px;
   line-height: 1.5;
 }
@@ -275,7 +295,8 @@ async function insertImage() {
   margin: 1em 0;
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--accent);
-  color: var(--text-secondary);
+  background: #fbf6ef;
+  color: var(--ink2);
 }
 
 .rte__body :deep(ul), .rte__body :deep(ol) {
@@ -315,7 +336,7 @@ async function insertImage() {
 }
 
 .rte--disabled .rte__body :deep(.rte__content) {
-  background: var(--bg-subtle);
+  background: #f8f4ed;
   color: var(--text-secondary);
 }
 

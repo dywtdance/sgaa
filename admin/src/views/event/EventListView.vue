@@ -4,6 +4,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { eventsApi, type EventItem, type EventStatus } from '@/api/events'
 import { errorMessage } from '@/api/http'
 import { siteSettingApi, type HomeBanner } from '@/api/site'
+import ActionMenu from '@/components/ActionMenu.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag, { type StatusTone } from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
 import EventEditor from './EventEditor.vue'
@@ -98,20 +102,37 @@ async function saveBanner() {
   }
 }
 
+/** 低频与危险操作收进「更多」；下架标红，处理函数里仍有二次确认 */
+function moreActions(row: EventItem) {
+  const publish = auth.can('event:publish')
+  return [
+    { key: 'publish', label: row.status === 'closed' ? '解除截止' : '上架', show: publish && row.status !== 'published' },
+    { key: 'close', label: '截止报名', show: publish && row.status === 'published' && ['open', 'full'].includes(row.phase) },
+    { key: 'export', label: '导出 CSV', show: auth.can('event:export'), disabled: !!exporting.value },
+    { key: 'unpublish', label: '下架', danger: true, show: publish && row.status !== 'unpublished' },
+  ]
+}
+
+function onMore(row: EventItem, key: string) {
+  if (key === 'publish') void change(row, 'published')
+  else if (key === 'close') void change(row, 'closed')
+  else if (key === 'unpublish') void change(row, 'unpublished')
+  else if (key === 'export') void exportCsv(row.id)
+}
+
+const PHASE_TONES: Record<string, StatusTone> = { open: 'ok', full: 'warn', deadline: 'info', ended: 'off', unpublished: 'off' }
+
 onMounted(() => load())
 </script>
 
 <template>
-  <header class="page-head">
-    <h2 class="page-title">活动管理</h2>
-    <div class="row-actions">
-      <el-button v-if="auth.can('banner:manage')" @click="openBanner">首页轮播</el-button>
-      <el-button v-if="auth.can('event:edit') && auth.can('event:view')" type="primary" @click="editor = null">
-        新建活动
-      </el-button>
-    </div>
-  </header>
-  <el-empty v-if="!auth.can('event:view')" description="没有查看活动的权限" />
+  <PageHeader title="活动管理" description="发布与编辑校友活动，查看报名名单、签到与导出。">
+    <el-button v-if="auth.can('banner:manage')" @click="openBanner">首页轮播</el-button>
+    <el-button v-if="auth.can('event:edit') && auth.can('event:view')" type="primary" @click="editor = null">
+      发布活动
+    </el-button>
+  </PageHeader>
+  <div v-if="!auth.can('event:view')" class="panel"><EmptyState image="lock" description="当前账号没有查看活动的权限" /></div>
   <template v-else>
     <form class="filter-bar" @submit.prevent="load()">
       <el-input v-model="query.keyword" placeholder="搜索活动名称" clearable aria-label="活动名称" @clear="load()" />
@@ -123,7 +144,7 @@ onMounted(() => load())
     <div v-loading="loading" class="panel">
       <div class="line headings"><span>活动 / 地点</span><span>开始 / 报名截止</span><span>状态</span>
         <span>已报 / 名额</span><span>操作</span></div>
-      <el-empty v-if="!rows.length && !loading" description="暂无活动" />
+      <EmptyState v-if="!rows.length && !loading" description="还没有符合条件的活动" compact />
       <article v-for="row in rows" :key="row.id" class="line">
         <div class="title">
           <strong>{{ row.title }}</strong>
@@ -132,29 +153,20 @@ onMounted(() => load())
         <div class="dates">{{ formatTime(row.startTime) }} 开始
           <div class="muted">{{ formatTime(row.regDeadline) }} 截止</div>
         </div>
-        <div>
-          <strong :class="{ open: row.phase === 'open' }">{{ row.phaseText }}</strong>
-          <div class="muted">{{ statuses[row.status] }}{{ row.showInBanner && row.phase === 'open' ? ' · 首页' : '' }}</div>
+        <div class="phase">
+          <StatusTag :status="row.phase" :label="row.phaseText" :tone="PHASE_TONES[row.phase]" />
+          <div class="muted">{{ statuses[row.status] }}{{ row.showInBanner && row.phase === 'open' ? ' · 首页展示' : '' }}</div>
         </div>
-        <div><span class="mobile">已报 </span>{{ row.registeredCount }} / {{ row.capacity || '不限' }}</div>
+        <div class="num"><span class="mobile">已报 </span>{{ row.registeredCount }} / {{ row.capacity || '不限' }}</div>
         <div class="row-actions">
           <el-button v-if="auth.can('event:edit')" type="primary" link @click="editor = row.id">编辑</el-button>
-          <template v-if="auth.can('event:publish')">
-            <el-button v-if="row.status !== 'published'" type="primary" link :disabled="!!acting"
-              @click="change(row, 'published')">{{ row.status === 'closed' ? '解除截止' : '上架' }}</el-button>
-            <el-button v-if="row.status === 'published' && ['open', 'full'].includes(row.phase)"
-              type="primary" link :disabled="!!acting" @click="change(row, 'closed')">截止报名</el-button>
-            <el-button v-if="row.status !== 'unpublished'" type="primary" link :disabled="!!acting"
-              @click="change(row, 'unpublished')">下架</el-button>
-          </template>
           <el-button v-if="auth.can('event:registration')" type="primary" link @click="roster = row">报名名单</el-button>
-          <el-button v-if="auth.can('event:export')" type="primary" link :loading="exporting === row.id"
-            :disabled="!!exporting" @click="exportCsv(row.id)">导出 CSV</el-button>
+          <ActionMenu :items="moreActions(row)" :disabled="!!acting || exporting === row.id" @select="onMore(row, $event)" />
         </div>
       </article>
       <div class="pager">
         <el-pagination :current-page="query.page" :total="total" :page-size="20" :pager-count="5"
-          layout="prev, pager, next" @current-change="load" />
+          layout="prev, pager, next" background @current-change="load" />
       </div>
     </div>
   </template>
@@ -186,17 +198,31 @@ onMounted(() => load())
 .filter-bar .el-select { width: 160px; }
 .line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 172px 108px 88px minmax(160px, 30%);
+  grid-template-columns: minmax(0, 1fr) 176px 132px 96px 196px;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  line-height: 1.8;
+  gap: 16px;
+  min-height: 52px;
+  padding: 14px 20px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.headings { background: var(--bg-subtle); font-weight: 600; padding-block: 10px; }
-article { border-top: 1px solid var(--border-hairline); }
-.title strong { font-size: var(--fs-base); }
-.open { color: var(--ok-text); }
+.headings {
+  min-height: 44px;
+  padding-block: 0;
+  background: var(--el-table-header-bg-color);
+  color: var(--ink2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--line-soft);
+}
+article { transition: background-color 0.15s var(--ease-out); }
+article + article { border-top: 1px solid var(--line-soft); }
+article:hover { background: var(--el-table-row-hover-bg-color); }
+.title strong { color: var(--ink); font-size: var(--fs-base); }
+.title .muted, .dates .muted, .phase .muted { font-size: var(--fs-xs); }
+.dates { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.phase { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .mobile { display: none; }
 @media (max-width: 1150px) {
   .line { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

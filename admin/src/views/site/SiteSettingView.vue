@@ -14,6 +14,8 @@ import {
 } from '@/api/site'
 import ImageUpload from '@/components/ImageUpload.vue'
 import { useAuthStore } from '@/stores/auth'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 const auth = useAuthStore()
 const canViewSite = computed(() => auth.can('site:view'))
@@ -299,10 +301,9 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">站点设置</h1>
-    <el-tag v-if="!canEditSite && !canManageBanner" type="info" effect="plain">只读权限</el-tag>
-  </div>
+  <PageHeader title="站点设置" description="维护站点资料、首页轮播、品牌页与隐私政策等前台展示内容。">
+    <StatusTag v-if="!canEditSite && !canManageBanner" status="readonly" label="只读权限" tone="info" />
+  </PageHeader>
 
   <div v-loading="loading" class="panel site-panel">
     <el-tabs v-model="activeTab" class="site-tabs">
