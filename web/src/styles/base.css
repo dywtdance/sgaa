@@ -124,9 +124,9 @@ body .van-search__content input:focus-visible {
   min-height: 100svh;
 }
 
-/* 非首屏的辅助文字直接落在等高线上，衬白以保证线条穿过时的对比度。 */
+/* 非首屏的辅助文字落在等高线上，保留极淡衬白既透出等高线与暖光、又保证对比度。 */
 .page--reading {
-  background: rgba(255,255,255,.36);
+  background: rgba(255,255,255,.14);
 }
 
 .page--with-tabbar {
@@ -267,32 +267,16 @@ body .van-search__content input:focus-visible {
   }
 }
 
-/* ---- 登录、认证申请、找回密码、改密、资料编辑等表单页（桌面居中暖纸卡片） ---- */
+/* ---- 登录、认证申请、改密、资料编辑等表单页（已有 560px 居中限宽） ---- */
 .auth-page {
-  width: min(480px, 100% - 2 * var(--gutter));
-  margin: var(--space-5) auto var(--space-8);
-  padding: var(--space-5) var(--space-4) var(--space-6);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh1);
-}
-
-.auth-page--wide {
-  width: min(760px, 100% - 2 * var(--gutter));
-}
-
-.auth-page .van-cell-group--inset {
-  margin: 0;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-4) 0 var(--space-8);
 }
 
 .auth-page .van-cell-group__title {
   color: var(--ink2);
-  padding: var(--space-4) 0 var(--space-2);
-}
-
-.auth-page .van-cell-group__title:first-child {
-  padding-top: 0;
+  padding-top: var(--space-4);
 }
 
 .auth-page .van-field {
@@ -315,33 +299,31 @@ body .van-search__content input:focus-visible {
 .auth-page__actions {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-5) 0 0;
+  padding: var(--space-5) var(--space-4) 0;
 }
 
 .auth-page__error {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) var(--space-4) 0;
   font-size: var(--fs-sm);
   color: var(--accent);
 }
 
 .auth-page__notice {
-  margin: 0 0 var(--space-4);
+  margin: 0 var(--space-4) var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--bg-surface);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
 .auth-page__notice--warn {
-  border-color: #f0d7a8;
   background: var(--warn-bg);
   color: var(--warn-text);
 }
 
 .auth-page__hint {
-  margin: var(--space-4) 0 0;
+  margin: var(--space-4) var(--space-4) 0;
   text-align: center;
   font-size: var(--fs-sm);
   color: var(--text-secondary);
@@ -354,17 +336,10 @@ body .van-search__content input:focus-visible {
 }
 
 .auth-page__agree {
-  padding: var(--space-4) 0 0;
+  padding: var(--space-4) var(--space-4) 0;
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--text-secondary);
-}
-
-@media (min-width: 681px) {
-  .auth-page {
-    margin-top: var(--space-6);
-    padding: var(--space-6) var(--space-6) var(--space-7);
-  }
 }
 
 .auth-page a, .auth-page .van-checkbox {

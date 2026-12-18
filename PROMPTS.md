@@ -21,11 +21,11 @@
 
 3. **完整恢复 `alumni-site` 等高线与年轮互动**
    - **理由**：此前移植版本缺失光标暖光、指针平滑缓动、2.5 秒渐隐与多涟漪，鼠标划过反馈过弱且线条跳动生硬。
-   - **调整**：按最近一次指针事件动态判断触屏与键鼠（`event.pointerType !== 'touch'`，避免触屏笔记本被静态 `(pointer: coarse)` 永久关闭光晕；`pointerdown` 忽略触屏以防滑屏误触发涟漪）；恢复 360px 半径暖色光标光晕（中心 `rgba(218, 112, 68, .28)`）、增强等高线推开幅度、每帧 `lerp` 坐标缓动、活跃上升 / 停止移动后 2.5 秒自然渐隐，以及最多 3 个指数衰减涟漪；完整保留 `prefers-reduced-motion` 与页面不可见 / 离屏暂停机制。
+   - **调整**：按最近一次指针事件动态判断触屏与键鼠（`event.pointerType !== 'touch'`，避免触屏笔记本被静态 `(pointer: coarse)` 永久关闭光晕；`pointerdown` 忽略触屏以防滑屏误触发涟漪）；恢复 360px 半径暖色光标光晕（中心 `rgba(218, 108, 62, .34)`）、增强等高线线条与推开幅度，并将非首页 `.page--reading` 白纱调淡至 `rgba(255,255,255,.14)`，使首页与内容页均清晰透出等高线与暖光；完整保留 `prefers-reduced-motion` 与页面不可见 / 离屏暂停机制。
 
 4. **焦点态、Vant 暖色统一、纸纹与眉标克制**
    - **焦点态**：仅抑制文本输入控件本身（`.van-field__control`、`.van-search__content input`）的内层直角轮廓，保留清除图标、取消按钮和行内按钮的键盘焦点环；把 `:focus-within` 柔和暖色光晕（`border-color: var(--accent); box-shadow: 0 0 0 3px rgba(179, 54, 31, .15)`）移至外层圆角容器；`CellGroup inset` 表单行改用暖色微底 + 左侧丹霞细条提示。
-   - **二级页桌面居中容器**：为 `/me/notifications`、`/me/profile` 补齐 `760px` 居中暖纸卡片容器，为登录 / 认证 / 找回 / 改密表单页补齐 `480px` 居中暖纸卡片容器，`TopBar` 同步按页宽对齐，消除全屏拉伸与通知右侧时间戳贴边截断。
+   - **通知页桌面限宽与顶栏防折行**：为原本未限宽的 `/me/notifications` 补齐 `760px` 居中暖纸卡片容器（登录、认证、找回、改密与资料编辑页沿用既有 `560px` `.auth-page` 居中布局）；`TopBar` 左右槽位调整为 `minmax(64px, auto)`，避免「全部已读」折成两行，并让通知页顶栏与卡片对齐、时间戳不贴边截断。
    - **消除冷灰组件**：`EmptyState` 替换 Vant 默认冷灰蓝插画为暖纸丹霞年轮 SVG；`NotificationsView` 接入 `EmptyState`；全局覆写 Vant 骨架屏与点击态为暖米色（`--van-skeleton-paragraph-background: var(--line)`、`--van-active-color: #f1ece3`）。
    - **去掉全局眉标破折号与质感对齐**：移除 `.eyebrow::before` 短横线前缀，全站眉标保持干净的纯文字样式，同时清理卡片内部与标题语义重复的眉标；`glass.css` 补回 `--grain` 纸张细噪点；`base.css` 补充字体平滑、主按钮暖色阴影与 `:active` 微缩放；留言卡与首页卡片增加悬停微浮反馈。
 

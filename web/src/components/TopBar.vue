@@ -45,7 +45,7 @@ function onLeft() {
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: minmax(76px, 1fr) minmax(0, auto) minmax(76px, 1fr);
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(64px, auto);
   align-items: center;
   gap: 8px;
   height: calc(52px + var(--safe-top));
@@ -114,5 +114,6 @@ function onLeft() {
 
 .top-bar__right {
   justify-self: end;
+  white-space: nowrap;
 }
 </style>

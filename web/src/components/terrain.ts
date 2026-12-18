@@ -62,10 +62,10 @@ function getGlowSprite(): HTMLCanvasElement | null {
     return null
   }
   const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128)
-  grad.addColorStop(0, 'rgba(218, 112, 68, .28)')
-  grad.addColorStop(0.32, 'rgba(224, 130, 80, .15)')
-  grad.addColorStop(0.65, 'rgba(230, 148, 94, .045)')
-  grad.addColorStop(1, 'rgba(218, 112, 68, 0)')
+  grad.addColorStop(0, 'rgba(218, 108, 62, .34)')
+  grad.addColorStop(0.32, 'rgba(224, 128, 78, .18)')
+  grad.addColorStop(0.66, 'rgba(230, 148, 94, .055)')
+  grad.addColorStop(1, 'rgba(218, 108, 62, 0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 256, 256)
   glowSprite = sprite
@@ -84,7 +84,7 @@ export function createTerrain(ctx: CanvasRenderingContext2D, width: number, heig
   ctx.canvas.height = Math.round(height * ratio)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   const glow = getGlowSprite()
-  const radiusSq = (small ? 125 : 185) ** 2
+  const radiusSq = (small ? 130 : 195) ** 2
 
   return (
     t: number,
@@ -113,13 +113,13 @@ export function createTerrain(ctx: CanvasRenderingContext2D, width: number, heig
       if (ps > 0.003) {
         const dx = x - px
         const dy = y - py
-        value += ps * 0.58 * Math.exp(-(dx * dx + dy * dy) / radiusSq)
+        value += ps * 0.68 * Math.exp(-(dx * dx + dy * dy) / radiusSq)
       }
       for (let r = 0; r < rippleCount; r++) {
         const q = ripples[r]!
         const d = Math.hypot(x - q.x, y - q.y) - q.a * 270
         if (d > -110 && d < 110) {
-          value += q.e * 0.36 * Math.exp(-d * d / 4200) * Math.sin(d / 22)
+          value += q.e * 0.42 * Math.exp(-d * d / 4200) * Math.sin(d / 22)
         }
       }
       grid[i] = (value + scroll * 0.00042) * density
@@ -182,10 +182,10 @@ export function createTerrain(ctx: CanvasRenderingContext2D, width: number, heig
     }
     ctx.lineJoin = 'round'
     ctx.lineWidth = 1
-    ctx.strokeStyle = small ? 'rgba(150,62,34,.10)' : 'rgba(150,62,34,.095)'
+    ctx.strokeStyle = small ? 'rgba(150,62,34,.12)' : 'rgba(150,62,34,.115)'
     ctx.stroke(minor)
-    ctx.lineWidth = small ? 1.15 : 1.25
-    ctx.strokeStyle = 'rgba(150,58,30,.165)'
+    ctx.lineWidth = small ? 1.2 : 1.35
+    ctx.strokeStyle = 'rgba(150,58,30,.20)'
     ctx.stroke(major)
   }
 }
