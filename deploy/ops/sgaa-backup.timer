@@ -1,0 +1,11 @@
+# 每天 03:30 前后备份一次（访问最少的时段）。关机错过时，开机后补做一次。
+[Unit]
+Description=Run SGAA daily MySQL backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

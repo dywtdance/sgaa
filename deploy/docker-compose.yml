@@ -1,5 +1,5 @@
 # SGAA 测试服务器编排（docker compose）
-# 目前只有 MySQL 与 Redis；Nginx 与后端在 M0 后续补充进来。正式服务器用同一份文件，只换 .env。
+# 只有 MySQL 与 Redis；后端以 jar 运行、Nginx 直接安装（deploy/README.md 第 8 节）。正式服务器用同一份文件，只换 .env（模板 .env.prod.example）。
 #
 # 安全要点：端口只绑定 127.0.0.1，绝不对公网开放。
 # Docker 会绕过 ufw / firewalld，所以必须在这里绑定本机地址，不能指望防火墙。
@@ -19,9 +19,11 @@ services:
     environment:
       TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
-      # 下面两个只在首次初始化时由 mysql/init 脚本使用
-      SGAA_DEV_DB_PASSWORD: ${SGAA_DEV_DB_PASSWORD:?请在 .env 中设置 SGAA_DEV_DB_PASSWORD}
-      SGAA_TEST_DB_PASSWORD: ${SGAA_TEST_DB_PASSWORD:?请在 .env 中设置 SGAA_TEST_DB_PASSWORD}
+      # 下面几个只在首次初始化时由 mysql/init 脚本使用：测试服务器填 dev、test，正式服务器填 prod、backup（.env.prod.example）
+      SGAA_DEV_DB_PASSWORD: ${SGAA_DEV_DB_PASSWORD:-}
+      SGAA_TEST_DB_PASSWORD: ${SGAA_TEST_DB_PASSWORD:-}
+      SGAA_PROD_DB_PASSWORD: ${SGAA_PROD_DB_PASSWORD:-}
+      SGAA_BACKUP_DB_PASSWORD: ${SGAA_BACKUP_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:3306:3306"
     volumes:

@@ -54,6 +54,11 @@ public final class SiteSettingRules {
     public static final int ICP_NUMBER_MAX = 64;
     public static final int ICP_LINK_MAX = 255;
     public static final String ICP_LINK_ERROR = "备案链接需为以 http:// 或 https:// 开头的有效网址";
+    /** 工信部 ICP 备案查询网站：页脚的 ICP 备案号须链接到这里（一期需求 5.1）。 */
+    public static final String DEFAULT_ICP_LINK = "https://beian.miit.gov.cn/";
+    /** 全国互联网安全管理服务平台的备案查询页，后面接备案号里的数字（以平台为备案网站生成的 HTML 为准）。 */
+    public static final String PSB_QUERY_PREFIX = "https://beian.mps.gov.cn/#/query/webSearch?code=";
+    public static final int PSB_NUMBER_MAX = 64;
 
     private SiteSettingRules() {
     }
@@ -205,6 +210,42 @@ public final class SiteSettingRules {
             }
         }
         return null;
+    }
+
+    /** 公安联网备案号与链接：都可留空；链接留空时由备案号推出（{@link #psbLink}）。 */
+    public static String checkPsb(String psbNumber, String psbLink) {
+        if (TextRules.length(TextRules.trim(psbNumber)) > PSB_NUMBER_MAX) {
+            return "公安备案号最多 " + PSB_NUMBER_MAX + " 个字";
+        }
+        return checkIcp("", psbLink);
+    }
+
+    /**
+     * 页脚 ICP 备案号的链接：没有备案号时为空串（页脚整行隐藏）；配置的链接无效或留空时回落到工信部备案网站。
+     */
+    public static String icpLink(String icpNumber, String icpLink) {
+        if (TextRules.isBlank(icpNumber)) {
+            return "";
+        }
+        String link = TextRules.trim(icpLink);
+        return !link.isEmpty() && checkIcp("", link) == null ? link : DEFAULT_ICP_LINK;
+    }
+
+    /**
+     * 页脚公安联网备案号的链接：没有备案号时为空串；配置了有效链接用它，否则用备案号里的数字拼出平台查询地址，
+     * 备案号里没有数字时为空串（只显示文字，不加链接）。
+     */
+    public static String psbLink(String psbNumber, String psbLink) {
+        if (TextRules.isBlank(psbNumber)) {
+            return "";
+        }
+        String link = TextRules.trim(psbLink);
+        if (!link.isEmpty() && checkIcp("", link) == null) {
+            return link;
+        }
+        String digits = psbNumber.codePoints().filter(c -> c >= '0' && c <= '9')
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+        return digits.isEmpty() ? "" : PSB_QUERY_PREFIX + digits;
     }
 
     /** 用 URI 解析校验：协议为 http / https（不区分大小写），有合法主机名，不含控制字符与空白。 */

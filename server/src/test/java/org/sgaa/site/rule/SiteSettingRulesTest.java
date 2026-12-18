@@ -71,4 +71,28 @@ class SiteSettingRulesTest {
             assertEquals(SiteSettingRules.ICP_LINK_ERROR, SiteSettingRules.checkIcp("", bad), bad);
         }
     }
+
+    @Test
+    void footerFilingLinksFallBackSafely() {
+        // 没有备案号：整行隐藏，链接也为空
+        assertEquals("", SiteSettingRules.icpLink("", "https://beian.miit.gov.cn/"));
+        assertEquals("", SiteSettingRules.psbLink(" ", "https://beian.mps.gov.cn/"));
+        // ICP：有效链接原样使用，留空或无效回落到工信部备案网站
+        assertEquals("https://beian.miit.gov.cn/#/", SiteSettingRules.icpLink("示例ICP备20260001号", "https://beian.miit.gov.cn/#/"));
+        assertEquals(SiteSettingRules.DEFAULT_ICP_LINK, SiteSettingRules.icpLink("示例ICP备20260001号", ""));
+        assertEquals(SiteSettingRules.DEFAULT_ICP_LINK, SiteSettingRules.icpLink("示例ICP备20260001号", "javascript:alert(1)"));
+        // 公安：留空时用备案号里的数字拼查询地址；无效链接不会输出；没有数字时只显示文字
+        assertEquals(SiteSettingRules.PSB_QUERY_PREFIX + "00000000000001",
+                SiteSettingRules.psbLink("示例公网安备00000000000001号", ""));
+        assertEquals(SiteSettingRules.PSB_QUERY_PREFIX + "00000000000001",
+                SiteSettingRules.psbLink("示例公网安备00000000000001号", "javascript:alert(1)"));
+        assertEquals("https://beian.mps.gov.cn/#/query/webSearch?code=1",
+                SiteSettingRules.psbLink("示例公网安备1号", "https://beian.mps.gov.cn/#/query/webSearch?code=1"));
+        assertEquals("", SiteSettingRules.psbLink("示例公网安备号", ""));
+
+        assertNull(SiteSettingRules.checkPsb("", ""));
+        assertNull(SiteSettingRules.checkPsb("示例公网安备00000000000001号", ""));
+        assertNotNull(SiteSettingRules.checkPsb("a".repeat(65), ""));
+        assertEquals(SiteSettingRules.ICP_LINK_ERROR, SiteSettingRules.checkPsb("示例", "data:text/html,x"));
+    }
 }

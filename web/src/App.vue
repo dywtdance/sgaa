@@ -4,6 +4,7 @@ import ContourBackground from '@/components/ContourBackground.vue'
 import { useRoute } from 'vue-router'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import PrimaryHeader from '@/components/PrimaryHeader.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import { useApplyDraftStore } from '@/stores/applyDraft'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
@@ -70,6 +71,8 @@ watch(
     <PrimaryHeader v-if="showTabbar" />
     <main class="page" :class="{ 'page--with-tabbar': showTabbar, 'page--reading': route.name !== 'home' }">
       <RouterView />
+      <!-- 备案号挂在一级页面底部（一期需求 5.1）；没有备案信息时不渲染 -->
+      <SiteFooter v-if="showTabbar" />
     </main>
   </ConfigProvider>
 </template>

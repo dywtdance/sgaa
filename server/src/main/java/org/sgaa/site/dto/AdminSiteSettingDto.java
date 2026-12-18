@@ -70,10 +70,12 @@ public final class AdminSiteSettingDto {
     public record ContactRequest(List<ChapterItem> chapters) {
     }
 
-    public record IcpView(String icpNumber, String icpLink) {
+    /** 页脚备案信息：ICP 备案号与公安联网备案号（psb），均可留空，留空时前台不显示对应一行。 */
+    public record IcpView(String icpNumber, String icpLink, String psbNumber, String psbLink) {
     }
 
-    public record IcpRequest(String icpNumber, String icpLink) {
+    /** psbNumber、psbLink 为 null 表示保留原值：管理后台补上这两个输入框之前，保存 ICP 备案号不会清掉公安备案号。 */
+    public record IcpRequest(String icpNumber, String icpLink, String psbNumber, String psbLink) {
     }
 
     public record AllSettingsView(ProfileView profile, BannerView banner, AboutView about, JoinView join,

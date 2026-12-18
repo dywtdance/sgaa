@@ -40,6 +40,7 @@ import org.sgaa.site.mapper.SiteSettingMapper;
 import org.sgaa.site.mapper.UploadFileMapper;
 import org.sgaa.site.service.AdminCategoryService;
 import org.sgaa.site.service.AdminSiteSettingService;
+import org.sgaa.site.service.SiteSettingService;
 import org.sgaa.support.TestAuth;
 import org.sgaa.system.entity.SysOperationLog;
 import org.sgaa.system.mapper.SysOperationLogMapper;
@@ -80,7 +81,7 @@ class AdminSiteSecurityTest {
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, SecurityErrorWriter.class, GlobalExceptionHandler.class,
-        AdminCategoryController.class, AdminSiteSettingController.class})
+        AdminCategoryController.class, AdminSiteSettingController.class, SiteController.class})
     static class TestConfig {
         @Bean
         JsonMapper jsonMapper() {
@@ -177,6 +178,11 @@ class AdminSiteSecurityTest {
         AdminSiteSettingService adminSiteSettingService(SiteSettingMapper settings, UploadFileMapper files,
                 FileStorage storage, OperationLogService opLog, JsonMapper json) {
             return new AdminSiteSettingService(settings, files, storage, opLog, json, TestAuth.fixedClock());
+        }
+
+        @Bean
+        SiteSettingService siteSettingService(SiteSettingMapper settings, JsonMapper json) {
+            return new SiteSettingService(settings, json);
         }
     }
 
@@ -353,6 +359,44 @@ class AdminSiteSecurityTest {
         assertEquals(2, logs.size());
         assertTrue(logs.get(0).getDetail().contains("site.profile"));
         assertTrue(logs.get(1).getDetail().contains("home.banner"));
+    }
+
+    @Test
+    void guestReadsFooterFilingAndOldAdminPayloadKeepsPsbNumber() throws Exception {
+        // 未设置备案号：游客可读，两类备案号都为空串，前台隐藏整块
+        mvc.perform(api(get("/api/site/footer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.icpNumber").value(""))
+                .andExpect(jsonPath("$.data.icpLink").value(""))
+                .andExpect(jsonPath("$.data.psbNumber").value(""))
+                .andExpect(jsonPath("$.data.psbLink").value(""));
+
+        String siteEditor = bearerWith("site:view", "site:setting");
+        mvc.perform(api(put("/api/admin/site-settings/icp")).header("Authorization", siteEditor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"icpNumber":"示例ICP备20260001号-1","icpLink":"",
+                                 "psbNumber":"示例公网安备00000000000001号","psbLink":""}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.psbNumber").value("示例公网安备00000000000001号"));
+        // 现有管理后台只提交 ICP 两项：公安备案号保留
+        mvc.perform(api(put("/api/admin/site-settings/icp")).header("Authorization", siteEditor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"icpNumber\":\"示例ICP备20260001号-2\",\"icpLink\":\"https://beian.miit.gov.cn/\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.psbNumber").value("示例公网安备00000000000001号"));
+        mvc.perform(api(put("/api/admin/site-settings/icp")).header("Authorization", siteEditor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"icpNumber\":\"示例\",\"icpLink\":\"\",\"psbNumber\":\"示例\",\"psbLink\":\"javascript:x\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(api(get("/api/site/footer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.icpNumber").value("示例ICP备20260001号-2"))
+                .andExpect(jsonPath("$.data.icpLink").value("https://beian.miit.gov.cn/"))
+                .andExpect(jsonPath("$.data.psbNumber").value("示例公网安备00000000000001号"))
+                .andExpect(jsonPath("$.data.psbLink").value("https://beian.mps.gov.cn/#/query/webSearch?code=00000000000001"));
     }
 
     @Test

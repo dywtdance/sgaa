@@ -1,5 +1,7 @@
 package org.sgaa.site.service;
 
+import org.sgaa.common.text.TextRules;
+import org.sgaa.site.dto.SiteFooterDto;
 import org.sgaa.site.entity.SiteSetting;
 import org.sgaa.site.mapper.SiteSettingMapper;
 import org.sgaa.site.rule.SiteSettingRules;
@@ -36,6 +38,21 @@ public class SiteSettingService {
         JsonNode value = read(SiteSettingRules.KEY_PROFILE);
         JsonNode id = value == null ? null : value.get("wechatQrFileId");
         return id == null || !id.isIntegralNumber() ? null : id.asLong();
+    }
+
+    /** 页脚备案信息（site.icp）。未设置或备案号为空时对应字段为空串，前台据此隐藏。 */
+    public SiteFooterDto footer() {
+        JsonNode value = read(SiteSettingRules.KEY_ICP);
+        String icpNumber = text(value, "icpNumber");
+        String psbNumber = text(value, "psbNumber");
+        return new SiteFooterDto(
+                icpNumber, SiteSettingRules.icpLink(icpNumber, text(value, "icpLink")),
+                psbNumber, SiteSettingRules.psbLink(psbNumber, text(value, "psbLink")));
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode v = node == null ? null : node.get(field);
+        return v == null || v.isNull() ? "" : TextRules.trim(v.asString());
     }
 
     private JsonNode read(String key) {

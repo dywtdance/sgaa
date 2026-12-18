@@ -73,6 +73,9 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 .page--with-tabbar {
   min-height: calc(100svh - var(--top-bar) - var(--safe-top));
   padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
+  /* 页脚备案信息（SiteFooter）在内容不满一屏时贴到底部 */
+  display: flex;
+  flex-direction: column;
 }
 
 .container {

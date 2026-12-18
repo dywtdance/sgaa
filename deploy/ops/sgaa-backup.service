@@ -1,0 +1,16 @@
+# SGAA 数据库每日备份（由 sgaa-backup.timer 触发）。安装见 deploy/README.md 第 11.4 节。
+# 失败时 systemctl status sgaa-backup 显示 failed，journalctl -u sgaa-backup 查看原因。
+[Unit]
+Description=SGAA daily MySQL backup to private COS
+After=network-online.target docker.service mysql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/sgaa/app/deploy/ops/sgaa-backup.sh --config /etc/sgaa/backup.env run
+# 以 root 运行：要读 /etc/sgaa 下 600 的配置与密钥，Docker 方式还要执行 docker exec
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true

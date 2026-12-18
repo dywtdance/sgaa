@@ -34,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 后台站点设置与品牌页内容管理（表 site_setting，SPEC 4.9、4.12）。
  *
- * <p>各配置键以 JSON 存库：site.profile、home.banner、brand.about、brand.join、brand.contact、site.icp。
+ * <p>各配置键以 JSON 存库：site.profile、home.banner、brand.about、brand.join、brand.contact、site.icp
+ * （ICP 备案号与公安联网备案号，前台页脚经 {@link SiteSettingService#footer()} 读取）。
  * 图片仅存 upload_file.id，读取时经 {@link FileStorage#publicUrl} 解析访问地址，供管理后台 ImageUpload 组件直接回显。
  */
 @Slf4j
@@ -46,7 +47,6 @@ public class AdminSiteSettingService {
     private static final String DEFAULT_SITE_NAME = "SGAA 校友会";
     private static final String DEFAULT_REVIEW_ETA = "一般在 1–2 个工作日内完成审核";
     private static final String DEFAULT_HEADLINE_PREFIX = "校友活动快讯";
-    private static final String DEFAULT_ICP_LINK = "https://beian.miit.gov.cn/";
 
     private final SiteSettingMapper settingMapper;
     private final UploadFileMapper fileMapper;
@@ -133,7 +133,9 @@ public class AdminSiteSettingService {
         JsonNode node = readJson(SiteSettingRules.KEY_ICP);
         return new AdminSiteSettingDto.IcpView(
                 text(node, "icpNumber", ""),
-                text(node, "icpLink", DEFAULT_ICP_LINK));
+                text(node, "icpLink", SiteSettingRules.DEFAULT_ICP_LINK),
+                text(node, "psbNumber", ""),
+                text(node, "psbLink", ""));
     }
 
     @Transactional
@@ -282,17 +284,25 @@ public class AdminSiteSettingService {
         String icpNumber = TextRules.trim(req.icpNumber());
         String icpLink = TextRules.trim(req.icpLink());
         require(SiteSettingRules.checkIcp(icpNumber, icpLink));
+        // 公安备案号：请求里没带（null）就保留库里的原值
+        AdminSiteSettingDto.IcpView current = getIcp();
+        String psbNumber = req.psbNumber() == null ? current.psbNumber() : TextRules.trim(req.psbNumber());
+        String psbLink = req.psbLink() == null ? current.psbLink() : TextRules.trim(req.psbLink());
+        require(SiteSettingRules.checkPsb(psbNumber, psbLink));
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("icpNumber", icpNumber);
         payload.put("icpLink", icpLink);
+        payload.put("psbNumber", psbNumber);
+        payload.put("psbLink", psbLink);
 
         long settingId = upsert(SiteSettingRules.KEY_ICP, payload, "页脚备案号，链接到工信部备案官网");
         operationLog.record(me.id(), "site", "update", "site_setting", settingId,
-                Map.of("key", SiteSettingRules.KEY_ICP, "hasIcpNumber", !icpNumber.isEmpty()),
+                Map.of("key", SiteSettingRules.KEY_ICP, "hasIcpNumber", !icpNumber.isEmpty(),
+                        "hasPsbNumber", !psbNumber.isEmpty()),
                 client);
         log.info("已更新页脚备案信息 settingId={}", settingId);
-        return new AdminSiteSettingDto.IcpView(icpNumber, icpLink);
+        return new AdminSiteSettingDto.IcpView(icpNumber, icpLink, psbNumber, psbLink);
     }
 
     private long upsert(String key, Object payload, String defaultRemark) {

@@ -53,6 +53,8 @@ public class SecurityConfig {
     static final String[] MEMBER_PUBLIC = {
         "/health", "/actuator/health", "/actuator/health/**", "/error",
         "/share/**",
+        // 页脚备案信息（site.controller.SiteController）
+        "/site/footer",
         // 文章列表、详情、评论列表与阅读计数；点赞、收藏、发表评论在方法上要求 MEMBER_APPROVED（ArticleEndpointSecurityTest 检查）
         "/articles", "/articles/**",
         // 留言板列表、详情、主题标签与回复列表；发表留言与回复在方法上要求 MEMBER_APPROVED（GuestbookEndpointSecurityTest 检查）

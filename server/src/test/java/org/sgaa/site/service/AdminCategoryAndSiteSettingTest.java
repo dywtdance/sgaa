@@ -198,7 +198,7 @@ class AdminCategoryAndSiteSettingTest {
                     List.of(new AdminSiteSettingDto.ChapterItem("华东示例分会", "east@example.invalid"),
                             new AdminSiteSettingDto.ChapterItem("华南示例分会", "south@example.invalid"))), CLIENT);
             siteSettingService.updateIcp(ADMIN, new AdminSiteSettingDto.IcpRequest(
-                    "示例ICP备20260001号", "https://beian.miit.gov.cn/"), CLIENT);
+                    "示例ICP备20260001号", "https://beian.miit.gov.cn/", "示例公网安备00000000000001号", ""), CLIENT);
 
             // 模拟刷新：重新查询整页设置并核对全部字段和图片预览地址
             AdminSiteSettingDto.AllSettingsView reloaded = siteSettingService.getAll();
@@ -224,6 +224,7 @@ class AdminCategoryAndSiteSettingTest {
             assertEquals(2, reloaded.join().steps().size());
             assertEquals("华南示例分会", reloaded.contact().chapters().get(1).name());
             assertEquals("示例ICP备20260001号", reloaded.icp().icpNumber());
+            assertEquals("示例公网安备00000000000001号", reloaded.icp().psbNumber());
 
             // 移除图片后再读回为 null
             siteSettingService.updateBanner(ADMIN, new AdminSiteSettingDto.BannerRequest(
