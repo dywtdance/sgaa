@@ -35,6 +35,10 @@ export const actionLabels: Record<string, string> = {
   restore: '恢复',
   publish: '上架',
   unpublish: '下架',
+  close: '截止报名',
+  check_in: '活动签到',
+  undo_check_in: '撤销签到',
+  export: '导出名单',
   pin: '置顶',
   unpin: '取消置顶',
 }

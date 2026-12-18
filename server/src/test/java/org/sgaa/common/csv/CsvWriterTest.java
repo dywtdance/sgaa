@@ -33,7 +33,7 @@ class CsvWriterTest {
     /** 原型 Property 7：CSV 单元格转义往返。转义后再按 RFC 4180 解析，得到的内容与原文一致（公式前缀除外）。 */
     @Test
     void roundTripProperty() {
-        String alphabet = "ab张,\"\r\n =+-@ 1";
+        String alphabet = "ab张,\"\r\n\t =+-@ 1";
         Random random = new Random(7L);
         for (int i = 0; i < 1000; i++) {
             List<String> cells = new ArrayList<>();
@@ -50,7 +50,7 @@ class CsvWriterTest {
             assertEquals(cells.size(), parsed.size(), "列数不变：" + cells);
             for (int c = 0; c < cells.size(); c++) {
                 String original = cells.get(c);
-                boolean formula = !original.isEmpty() && "=+-@".indexOf(original.charAt(0)) >= 0;
+                boolean formula = !original.isEmpty() && "=+-@\t\r\n".indexOf(original.charAt(0)) >= 0;
                 assertEquals(formula ? "'" + original : original, parsed.get(c));
             }
         }
@@ -60,6 +60,10 @@ class CsvWriterTest {
     void formulaPrefixOnlyAtStart() {
         assertEquals("a=b", CsvWriter.cell("a=b"));
         assertTrue(CsvWriter.cell("@张三").startsWith("'@"));
+        for (String prefix : List.of("=", "+", "-", "@", "\t", "\r", "\n")) {
+            String text = prefix + "带,\"引号\"\r\n换行";
+            assertEquals(List.of("'" + text, "下一列"), parseRow(CsvWriter.row(List.of(text, "下一列"))));
+        }
     }
 
     /** 测试用的最小 RFC 4180 单行解析器（字段内可含换行）。 */

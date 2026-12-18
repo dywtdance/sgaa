@@ -71,6 +71,7 @@
 
 | 文件 | 章节 | 在改的内容 | 状态 |
 | :--- | :--- | :--- | :--- |
+| `server/` 活动、CSV 与安全配置、`web/` 与 `admin/` 活动页、`docs/database.md` 4.4、`docs/plan/07-events.md` 与截图 | 第 07 步 | 活动、报名、名单、签到与导出（feat/events） | 已完成 |
 | `server/`（`common.file`、`photo`、`config`）、`web/`（照片墙）、`admin/`（照片管理）、`AGENTS.md`、`docs/` | 第 06 步：照片墙与 EXIF 方向矫正/脱敏 | 第 06 步照片墙（feat/photos） | 已完成 |
 | `server/`（`site`）、`admin/`（分类与站点设置）、`AGENTS.md`、`docs/` | 第 04 步：后台分类管理与站点设置 | 第 04 步后台内容基础（feat/site-settings） | 已完成 |
 | `server/`（`member`、`notify`、`config`）、`web/`、`AGENTS.md`、`docs/` | 找回密码（邮箱验证码）及文档 | 第 11 步找回密码（feat/password-recovery） | 已完成 |

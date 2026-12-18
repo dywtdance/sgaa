@@ -93,7 +93,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   return fetch(API_BASE + path, { ...init, headers, credentials: 'same-origin' })
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function sendWithRefresh(path: string, init: RequestInit): Promise<Response> {
   let res: Response
   try {
     res = await send(path, init)
@@ -107,6 +107,10 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   } catch {
     throw new ApiError(0, 0, '网络异常，请检查网络后重试')
   }
+  return res
+}
+
+async function parseJson<T>(res: Response): Promise<T> {
   const body = (await res.json().catch(() => null)) as ApiResponse<T> | null
   if (!res.ok || !body || body.code !== 0) {
     throw new ApiError(
@@ -117,6 +121,19 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     )
   }
   return body.data
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return parseJson<T>(await sendWithRefresh(path, init))
+}
+
+export async function downloadCsv(path: string): Promise<Blob> {
+  const res = await sendWithRefresh(path, {})
+  if (!res.ok) return parseJson<never>(res)
+  if (!res.headers.get('Content-Type')?.startsWith('text/csv')) {
+    throw new ApiError(res.status, 0, '未收到名单文件，请重试')
+  }
+  return res.blob()
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>

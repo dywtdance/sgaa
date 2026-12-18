@@ -5,7 +5,8 @@ import type { PublicPhoto } from '@/api/photos'
 
 const props = defineProps<{
   open: boolean
-  photos: PublicPhoto[]
+  photos: (Pick<PublicPhoto, 'id' | 'title' | 'url'> & Partial<Pick<PublicPhoto,
+    'categoryName' | 'takenDate' | 'location' | 'description'>>)[]
   index: number
 }>()
 
