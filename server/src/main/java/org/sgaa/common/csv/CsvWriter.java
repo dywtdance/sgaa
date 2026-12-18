@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * 生成 Excel 能直接打开的 CSV（sgaa/SPEC.md 4.4 节“名单导出”）。移植自原型 csvCell 与 exportRosterCsv：
+ * 生成 Excel 能直接打开的 CSV（docs/spec/SPEC.md 4.4 节“名单导出”）。移植自原型 csvCell 与 exportRosterCsv：
  * <ul>
  *   <li>文件以 UTF-8 BOM 开头，Excel 打开中文不乱码；行之间用 CRLF。</li>
  *   <li>以 = + - @ 开头的单元格前加单引号，防止被 Excel 当作公式执行。</li>

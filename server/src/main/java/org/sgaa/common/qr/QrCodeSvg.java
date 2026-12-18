@@ -10,7 +10,7 @@ import com.google.zxing.qrcode.encoder.Encoder;
 import com.google.zxing.qrcode.encoder.QRCode;
 
 /**
- * 生成可扫码的二维码 SVG（分享面板，sgaa/SPEC.md 4.7 节；原型是示意图案，正式版改为真实二维码）。
+ * 生成可扫码的二维码 SVG（分享面板，docs/spec/SPEC.md 4.7 节；原型是示意图案，正式版改为真实二维码）。
  *
  * <p>只用 ZXing core 做编码，自己输出 SVG：体积小、任意缩放不糊、不依赖图形库。
  * 同一内容总是生成相同的 SVG（原型 Property 8：分享二维码确定性），可以放心缓存。

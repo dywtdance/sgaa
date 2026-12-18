@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import org.sgaa.common.text.TextRules;
 
 /**
- * 会员资料的格式规则（sgaa/SPEC.md 2.2 节；一期变更见 docs/database.md 4.1 节）。
+ * 会员资料的格式规则（docs/spec/SPEC.md 2.2 节；一期变更见 docs/database.md 4.1 节）。
  *
  * <p>移植自原型 app.js 的 {@code SgaaHelpers}：isMainlandPhone、isEmail、isValidName、
  * isValidGradYear、isValidStudentId。所有方法先去掉首尾空白再判断，口径同原型。

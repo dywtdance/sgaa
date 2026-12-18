@@ -24,6 +24,7 @@ export const actionLabels: Record<string, string> = {
   enable: '启用',
   disable: '停用',
   reset_password: '重置密码',
+  view_contact: '查看完整联系方式与学号',
   assign_role: '分配角色',
   approve: '审核通过',
   reject: '驳回',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 会员审核（菜单 MemberList）：列表、详情（含每次提交的资料快照与审核记录）、通过、驳回、停用与恢复、重置密码。
-// 驳回必须填原因，原因会通过站内通知发给申请人。重置密码的临时密码同时以站内信发给会员（sgaa/PHASE1_REQUIREMENTS.md 3.4）。
+// 驳回必须填原因，原因会通过站内通知发给申请人。重置密码的临时密码同时以站内信发给会员（docs/spec/PHASE1_REQUIREMENTS.md 3.4）。
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -9,6 +9,7 @@ import {
   memberActionLabels,
   memberApi,
   memberStatusLabels,
+  type MemberContact,
   type MemberDetail,
   type MemberItem,
   type MemberStatus,
@@ -59,6 +60,32 @@ watch(
 const detail = ref<MemberDetail | null>(null)
 const drawerOpen = ref(false)
 const acting = ref(false)
+const contact = ref<MemberContact | null>(null)
+const contactLoading = ref(false)
+const canViewContact = computed(() => auth.can('member:view') && auth.can('member:view-contact'))
+
+watch([drawerOpen, detail, canViewContact], () => {
+  contact.value = null
+})
+
+async function toggleContact() {
+  const current = detail.value
+  if (!current || !canViewContact.value || contactLoading.value) return
+  if (contact.value) {
+    contact.value = null
+    return
+  }
+  contactLoading.value = true
+  try {
+    const result = await memberApi.contact(current.id)
+    // 切换、刷新或关闭抽屉后，丢弃上一次查看的迟到响应。
+    if (drawerOpen.value && detail.value === current && canViewContact.value) contact.value = result
+  } catch (e) {
+    ElMessage.error(errorMessage(e))
+  } finally {
+    contactLoading.value = false
+  }
+}
 
 async function openDetail(row: MemberItem) {
   try {
@@ -182,20 +209,14 @@ function snapshotLines(snapshot: string | null): string[] {
   try {
     const s = JSON.parse(snapshot) as Record<string, string | number | null>
     const names: Record<string, string> = {
-      realName: '姓名',
       gradYear: '毕业年份',
       major: '院系专业',
-      studentNo: '学号',
-      phone: '手机号',
-      email: '邮箱',
-      recommender: '推荐人',
-      applyNote: '备注',
     }
     return Object.entries(names)
       .filter(([key]) => s[key] !== null && s[key] !== undefined && s[key] !== '')
       .map(([key, name]) => `${name}：${s[key]}`)
   } catch {
-    return [snapshot]
+    return []
   }
 }
 
@@ -270,16 +291,23 @@ onMounted(load)
         <span v-if="detail.status === 'rejected' && detail.rejectReason" class="muted">原因：{{ detail.rejectReason }}</span>
       </div>
 
-      <el-descriptions :column="1" border size="small" class="detail-block">
+      <div v-if="canViewContact" class="contact-access">
+        <el-button plain :loading="contactLoading" @click="toggleContact">
+          {{ contact ? '隐藏联系方式与学号' : '查看完整联系方式与学号' }}
+        </el-button>
+        <span class="muted">每次查看都会记录在操作日志中</span>
+      </div>
+
+      <el-descriptions :column="1" border class="detail-block" label-width="96px">
         <el-descriptions-item label="姓名">{{ detail.realName }}</el-descriptions-item>
         <el-descriptions-item label="显示名">{{ detail.nickname }}</el-descriptions-item>
         <el-descriptions-item label="登录名">{{ detail.username }}</el-descriptions-item>
         <el-descriptions-item label="毕业年份">{{ detail.gradYear }}</el-descriptions-item>
         <el-descriptions-item label="院系专业">{{ detail.major }}</el-descriptions-item>
-        <el-descriptions-item label="学号">{{ detail.studentNo || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="手机号">{{ detail.phone || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="学号">{{ (contact ?? detail).studentNo || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="手机号">{{ (contact ?? detail).phone || '—' }}</el-descriptions-item>
         <el-descriptions-item label="邮箱">
-          {{ detail.email || '—' }}<span v-if="detail.email" class="muted">{{ detail.emailVerified ? '（已验证）' : '（未验证）' }}</span>
+          {{ (contact ?? detail).email || '—' }}<span v-if="detail.email" class="muted email-status">{{ detail.emailVerified ? '（已验证）' : '（未验证）' }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="推荐人">{{ detail.recommender || '—' }}</el-descriptions-item>
         <el-descriptions-item label="备注">{{ detail.applyNote || '—' }}</el-descriptions-item>
@@ -353,6 +381,27 @@ onMounted(load)
   gap: var(--space-3);
   flex-wrap: wrap;
   margin-bottom: var(--space-4);
+}
+
+.contact-access {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-xs);
+}
+
+.contact-access .el-button {
+  min-height: 44px;
+}
+
+.email-status {
+  white-space: nowrap;
+}
+
+.detail-block :deep(.el-descriptions__content) {
+  overflow-wrap: anywhere;
 }
 
 .detail-block {

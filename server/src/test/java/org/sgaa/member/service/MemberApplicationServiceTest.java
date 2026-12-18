@@ -118,6 +118,7 @@ class MemberApplicationServiceTest {
         verify(auditLogMapper).insert(audit.capture());
         assertEquals("submit", audit.getValue().getAction());
         assertTrue(audit.getValue().getSnapshot().contains("\"major\":\"计算机系\""));
+        assertOnlyEducation(audit.getValue());
         assertTrue(!audit.getValue().getSnapshot().contains("secret2026"), "快照里不能有密码");
 
         verify(notifications).toAdmins(eq("member.applied"), eq("member:audit"), anyString(), anyString(), anyString(),
@@ -217,6 +218,9 @@ class MemberApplicationServiceTest {
         pending.setEmail("li@example.com");
         pending.setEmailVerifiedAt(NOW.minusDays(3));
         service.resubmit(me, resubmit(null));
+        ArgumentCaptor<MemberAuditLog> audit = ArgumentCaptor.forClass(MemberAuditLog.class);
+        verify(auditLogMapper).insert(audit.capture());
+        assertOnlyEducation(audit.getValue());
         verify(memberMapper).update(isNull(), any());
         verify(notifications).toAdmins(eq("member.applied"), eq("member:audit"), anyString(), anyString(), anyString(),
                 eq("member"), anyLong());
@@ -272,6 +276,12 @@ class MemberApplicationServiceTest {
         m.setEmailVerifiedAt(emailVerifiedAt);
         when(memberMapper.selectById(30L)).thenReturn(m);
         return m;
+    }
+
+    private static void assertOnlyEducation(MemberAuditLog log) {
+        var snapshot = JsonMapper.builder().build().readTree(log.getSnapshot());
+        assertEquals(2, snapshot.size());
+        assertTrue(snapshot.has("gradYear") && snapshot.has("major"));
     }
 
     private static MemberAuthDto.ApplyRequest apply(String username) {

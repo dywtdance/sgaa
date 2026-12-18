@@ -1,10 +1,9 @@
-# 公共配置。与环境有关的值（地址、密钥、域名、存储方式）只放在 application-dev.yml / application-prod.yml，
+# 公共配置。与环境有关的值（地址、密钥、域名、存储方式）只放在 application-{dev,staging,prod}.yml，
 # 且一律通过环境变量注入，仓库里不出现真实密钥（AGENTS.md 第 5 节）。
 spring:
   application:
     name: sgaa-server
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 由 Spring 解析生效的 profile。启动入口校验，禁止隐式选用开发环境。
   jackson:
     time-zone: Asia/Shanghai
   servlet:
@@ -81,9 +80,6 @@ sgaa:
   init-admin:
     username: ${SGAA_INIT_ADMIN_USERNAME:}
     password: ${SGAA_INIT_ADMIN_PASSWORD:}
-  # 文件存储：local（开发期，服务器本地目录 + Nginx）或 cos（正式环境）
-  storage:
-    type: local
   log:
     # 超过此耗时的请求在访问日志里按 WARN 记为“慢请求”
     slow-request-ms: 1000
@@ -109,5 +105,7 @@ logging:
       total-size-cap: 2GB
   level:
     root: info
+    # Mapper 在 org.sgaa 下，DEBUG 会记录 SQL 和参数。
+    org.sgaa: info
     # 访问日志：每个请求一行
     sgaa.access: info

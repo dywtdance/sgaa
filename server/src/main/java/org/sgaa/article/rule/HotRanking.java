@@ -9,7 +9,7 @@ import java.util.function.Function;
 import java.util.function.ToLongFunction;
 
 /**
- * 热门文章排序与相关文章（sgaa/SPEC.md 4.3 节）。移植自原型 rankHotArticles、getRelatedArticles。
+ * 热门文章排序与相关文章（docs/spec/SPEC.md 4.3 节）。移植自原型 rankHotArticles、getRelatedArticles。
  *
  * <p>排序规则：热度降序；同分时发布时间较新的在前（未发布的视为最旧）；仍相同则保持传入顺序。
  * 不修改传入的列表。

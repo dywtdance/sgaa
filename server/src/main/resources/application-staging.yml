@@ -1,0 +1,36 @@
+# 公网测试站点。连接地址和站点 URL 由 deploy/app/sgaa-server.env.example 提供。
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME:sgaa_test}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DATABASE:0}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.ssl.enable]": ${MAIL_SSL:true}
+
+sgaa:
+  auth:
+    cookie-secure: ${SGAA_COOKIE_SECURE:true}
+    member:
+      jwt-secret: ${SGAA_JWT_SECRET}
+    admin:
+      jwt-secret: ${SGAA_ADMIN_JWT_SECRET}
+  secret-key: ${SGAA_SECRET_KEY}
+  public-base-url: ${SGAA_PUBLIC_BASE_URL}
+  # 备案前由 Nginx 提供静态文件。
+  storage:
+    type: local
+    local:
+      root-dir: ${SGAA_UPLOAD_DIR:/srv/sgaa/uploads}
+      public-url-prefix: ${SGAA_UPLOAD_URL_PREFIX:/uploads}

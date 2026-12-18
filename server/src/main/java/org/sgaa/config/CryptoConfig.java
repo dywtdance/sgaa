@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 数据库里密钥类配置的加解密（common.crypto.SecretCipher）。主密钥 {@code sgaa.secret-key} 来自环境变量 SGAA_SECRET_KEY：
- * 正式环境不配无法启动（application-prod.yml）；测试与本机开发可以不配，此时后台保存微信 AppSecret 等会提示先配置。
+ * 由启动入口在各环境统一检查，缺失时拒绝启动。
  */
 @Slf4j
 @Configuration

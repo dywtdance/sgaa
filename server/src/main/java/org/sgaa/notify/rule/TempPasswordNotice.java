@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import org.sgaa.auth.rule.TempPasswords;
 
 /**
- * 管理员重置会员密码后发给会员的站内信（sgaa/PHASE1_REQUIREMENTS.md 3.4“重置密码”，docs/database.md 4.6）。
+ * 管理员重置会员密码后发给会员的站内信（docs/spec/PHASE1_REQUIREMENTS.md 3.4“重置密码”，docs/database.md 4.6）。
  *
  * <p>正文含临时密码。72 小时后、会员改密后、或管理员再次重置后，正文里的临时密码替换为「已失效」：
  * 数据库里的正文由 notify.service.NotificationService 改写；定时任务赶不上的那段时间，读取时用 {@link #expired} 判断后再替换。

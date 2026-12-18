@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -36,7 +37,10 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.GlobalExceptionHandler;
 import org.sgaa.common.context.OperatorContext;
+import org.sgaa.member.controller.AdminMemberController;
+import org.sgaa.member.dto.AdminMemberDto;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.member.service.AdminMemberService;
 import org.sgaa.member.service.MemberPrincipalService;
 import org.sgaa.support.TestAuth;
 import org.sgaa.system.controller.AdminAuthController;
@@ -74,7 +78,7 @@ class SecurityConfigTest {
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, SecurityErrorWriter.class, GlobalExceptionHandler.class, RefreshCookies.class,
-        AdminAuthController.class, ProbeController.class})
+        AdminAuthController.class, AdminMemberController.class, ProbeController.class})
     static class TestConfig {
         @Bean
         JsonMapper jsonMapper() {
@@ -104,6 +108,11 @@ class SecurityConfigTest {
         @Bean
         AdminAuthService adminAuthService() {
             return mock(AdminAuthService.class);
+        }
+
+        @Bean
+        AdminMemberService adminMemberService() {
+            return mock(AdminMemberService.class);
         }
 
         @Bean
@@ -162,12 +171,14 @@ class SecurityConfigTest {
     private AdminAuthService adminAuthService;
     @Autowired
     private CaptchaService captchaService;
+    @Autowired
+    private AdminMemberService adminMemberService;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        reset(adminPrincipals, memberPrincipals, adminAuthService, captchaService);
+        reset(adminPrincipals, memberPrincipals, adminAuthService, captchaService, adminMemberService);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
     }
 
@@ -208,6 +219,26 @@ class SecurityConfigTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40300));
         org.junit.jupiter.api.Assertions.assertNull(OperatorContext.adminUserId(), "请求结束后必须清除操作人");
+    }
+
+    @Test
+    void viewingFullContactRequiresBothPermissionsAndDisablesCaching() throws Exception {
+        String path = "/api/admin/members/30/contact";
+        String bearer = "Bearer " + adminToken();
+        adminLoads(admin(false, "member:view", "member:audit"));
+        mvc.perform(ajax(post(path)).header("Authorization", bearer)).andExpect(status().isForbidden());
+        adminLoads(admin(false, "member:view-contact"));
+        mvc.perform(ajax(post(path)).header("Authorization", bearer)).andExpect(status().isForbidden());
+        verifyNoInteractions(adminMemberService);
+
+        AdminPrincipal reader = admin(false, "member:view", "member:view-contact");
+        adminLoads(reader);
+        when(adminMemberService.contact(eq(reader), eq(30L), any()))
+                .thenReturn(new AdminMemberDto.Contact(null, "demo@example.invalid", "DEMO123"));
+        mvc.perform(ajax(post(path)).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.data.email").value("demo@example.invalid"));
     }
 
     @Test

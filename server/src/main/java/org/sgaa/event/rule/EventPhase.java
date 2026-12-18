@@ -1,7 +1,7 @@
 package org.sgaa.event.rule;
 
 /**
- * 活动在前台展示的状态，按时间与人数实时计算，不入库（sgaa/SPEC.md 4.4 节）。
+ * 活动在前台展示的状态，按时间与人数实时计算，不入库（docs/spec/SPEC.md 4.4 节）。
  * 编码与原型 eventStatusInfo 的 key 一致，前端据此显示文字和样式。
  */
 public enum EventPhase {

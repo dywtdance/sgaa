@@ -31,7 +31,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 站内通知收件箱：会员与后台账号查看自己的通知、未读数，标记已读（sgaa/SPEC.md 4.10，docs/database.md 4.6）。
+ * 站内通知收件箱：会员与后台账号查看自己的通知、未读数，标记已读（docs/spec/SPEC.md 4.10，docs/database.md 4.6）。
  *
  * <p>谁能看到哪些通知：
  * <ul>

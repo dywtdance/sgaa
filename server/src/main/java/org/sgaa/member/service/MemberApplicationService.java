@@ -2,8 +2,6 @@ package org.sgaa.member.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import org.sgaa.auth.rule.CredentialRules;
 import org.sgaa.auth.token.AuthTokens;
@@ -11,6 +9,7 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.text.TextRules;
 import org.sgaa.common.web.ClientInfo;
+import org.sgaa.member.dto.AdminMemberDto;
 import org.sgaa.member.dto.MemberAuthDto;
 import org.sgaa.member.emailcode.EmailCodePurpose;
 import org.sgaa.member.emailcode.EmailCodeService;
@@ -40,7 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 校友认证申请（sgaa/SPEC.md 2.2；一期流程见 PHASE1_REQUIREMENTS 3.4）。
+ * 校友认证申请（docs/spec/SPEC.md 2.2；一期流程见 PHASE1_REQUIREMENTS 3.4）。
  *
  * <ul>
  *   <li>网站账号（登录名 + 密码）是会员的身份，申请不需要微信。微信是可选的旁路：绑定后可在微信内免密登录、
@@ -48,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>邮箱必填，提交时带上邮箱收到的验证码（member.emailcode.EmailCodeService），通过后邮箱即为已验证；
  *       已验证的邮箱可以登录，所以全站唯一。手机号选填、不验证（docs/database.md 第 7 节 2026-12-14）；</li>
  *   <li>提交后会员为待审核并直接登录，同时给有 member:audit 权限的后台账号发通知；</li>
- *   <li>被驳回后可修改资料重新提交，回到待审核；每次提交都在审核记录里留一份资料快照。</li>
+ *   <li>被驳回后可修改资料重新提交，回到待审核；审核快照仅保留届别和专业。</li>
  * </ul>
  */
 @Slf4j
@@ -222,15 +221,7 @@ public class MemberApplicationService {
     }
 
     private void audit(Member m, String action, String from, String to) {
-        Map<String, Object> snapshot = new LinkedHashMap<>();
-        snapshot.put("realName", m.getRealName());
-        snapshot.put("gradYear", m.getGradYear());
-        snapshot.put("major", m.getMajor());
-        snapshot.put("studentNo", m.getStudentNo());
-        snapshot.put("phone", m.getPhone());
-        snapshot.put("email", m.getEmail());
-        snapshot.put("recommender", m.getRecommender());
-        snapshot.put("applyNote", m.getApplyNote());
+        var snapshot = new AdminMemberDto.ApplicationSnapshot(m.getGradYear(), m.getMajor());
         MemberAuditLog log = new MemberAuditLog();
         log.setMemberId(m.getId());
         log.setAction(action);

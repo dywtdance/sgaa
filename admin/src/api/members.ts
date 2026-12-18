@@ -27,7 +27,7 @@ export interface MemberAuditLog {
   reason: string | null
   /** 后台操作人；会员自己提交时为空 */
   operator: string | null
-  /** 提交时的申请内容（JSON） */
+  /** 提交时的届别与专业（JSON） */
   snapshot: string | null
   createTime: string
 }
@@ -44,10 +44,13 @@ export interface MemberDetail extends Omit<MemberItem, 'wechatBound'> {
   logs: MemberAuditLog[]
 }
 
+export type MemberContact = Pick<MemberDetail, 'phone' | 'email' | 'studentNo'>
+
 export const memberApi = {
   page: (query: { keyword?: string; status?: string; gradYear?: number; page: number; size: number }) =>
     http.get<PageResult<MemberItem>>('/admin/members', query),
   detail: (id: number) => http.get<MemberDetail>(`/admin/members/${id}`),
+  contact: (id: number) => http.post<MemberContact>(`/admin/members/${id}/contact`),
   approve: (id: number) => http.post<void>(`/admin/members/${id}/approve`),
   reject: (id: number, reason: string) => http.post<void>(`/admin/members/${id}/reject`, { reason }),
   disable: (id: number, reason: string | null) => http.post<void>(`/admin/members/${id}/disable`, { reason }),

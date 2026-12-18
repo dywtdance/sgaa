@@ -18,6 +18,7 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.PageResult;
 import org.sgaa.common.context.OperatorContext;
+import org.sgaa.common.log.LogMasks;
 import org.sgaa.common.text.TextRules;
 import org.sgaa.common.web.ClientInfo;
 import org.sgaa.member.dto.AdminMemberDto;
@@ -43,9 +44,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 后台会员管理：认证审核（通过、驳回）、停用与恢复（sgaa/SPEC.md 2.1、2.2），重置密码（sgaa/PHASE1_REQUIREMENTS.md 3.4）。
+ * 后台会员管理：认证审核（通过、驳回）、停用与恢复（docs/spec/SPEC.md 2.1、2.2），重置密码（docs/spec/PHASE1_REQUIREMENTS.md 3.4）。
  *
  * <p>每次状态变更都写审核记录（member_audit_log）和操作日志，并给会员发站内通知；驳回必须填原因。
  * 停用后作废该会员全部 refresh token（AGENTS.md 3.3）；停用的会员仍能登录看到“已停用”提示，互动权限同游客。
@@ -67,6 +70,7 @@ public class AdminMemberService {
     private final OperationLogService operationLog;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final JsonMapper jsonMapper;
 
     public PageResult<AdminMemberDto.Item> page(String keyword, String status, Integer gradYear, long page, long size) {
         String kw = TextRules.trim(keyword);
@@ -87,7 +91,7 @@ public class AdminMemberService {
         Page<Member> result = memberMapper.selectPage(new Page<>(page, size), query);
         Set<Long> bound = boundMemberIds(result.getRecords().stream().map(Member::getId).toList());
         return PageResult.of(result, m -> new AdminMemberDto.Item(m.getId(), m.getUsername(), m.getNickname(),
-                m.getRealName(), m.getGradYear(), m.getMajor(), m.getPhone(), m.getEmail(), m.getStatus(),
+                m.getRealName(), m.getGradYear(), m.getMajor(), maskedPhone(m), maskedEmail(m), m.getStatus(),
                 m.getSubmittedAt(), m.getApprovedAt(), bound.contains(m.getId())));
     }
 
@@ -99,13 +103,42 @@ public class AdminMemberService {
                 .orderByDesc(MemberAuditLog::getId));
         Map<Long, String> operators = operatorNames(logs);
         return new AdminMemberDto.Detail(m.getId(), m.getUsername(), m.getNickname(), m.getRealName(), m.getGradYear(),
-                m.getMajor(), m.getStudentNo(), m.getPhone(), m.getEmail(), m.getEmailVerifiedAt() != null,
+                m.getMajor(), m.getStudentNo() == null ? null : "****", maskedPhone(m), maskedEmail(m),
+                m.getEmailVerifiedAt() != null,
                 m.getRecommender(), m.getApplyNote(), m.getStatus(), m.getRejectReason(), m.getSubmittedAt(),
                 m.getApprovedAt(), m.getLastLoginTime(), m.getCreateTime(),
                 w == null ? null : new AdminMemberDto.Wechat(Boolean.TRUE.equals(w.getSubscribed()), w.getBoundAt()),
                 logs.stream().map(l -> new AdminMemberDto.AuditLog(l.getId(), l.getAction(), l.getFromStatus(),
                         l.getToStatus(), l.getReason(), l.getCreateUser() == null ? null : operators.get(l.getCreateUser()),
-                        l.getSnapshot(), l.getCreateTime())).toList());
+                        filteredSnapshot(l.getSnapshot()), l.getCreateTime())).toList());
+    }
+
+    private static String maskedPhone(Member m) {
+        return m.getPhone() == null ? null : LogMasks.phone(m.getPhone());
+    }
+
+    private static String maskedEmail(Member m) {
+        return m.getEmail() == null ? null : LogMasks.email(m.getEmail());
+    }
+
+    private String filteredSnapshot(String json) {
+        if (json == null) {
+            return null;
+        }
+        try {
+            var snapshot = jsonMapper.readValue(json, AdminMemberDto.ApplicationSnapshot.class);
+            return snapshot == null ? null : jsonMapper.writeValueAsString(snapshot);
+        } catch (JacksonException ex) {
+            // 旧格式无法解析时不能回退到原文，异常消息也可能包含原文。
+            return null;
+        }
+    }
+
+    @Transactional
+    public AdminMemberDto.Contact contact(AdminPrincipal me, long id, ClientInfo client) {
+        Member m = mustExist(id);
+        operationLog.record(me.id(), "member", "view_contact", "member", id, null, client);
+        return new AdminMemberDto.Contact(m.getPhone(), m.getEmail(), m.getStudentNo());
     }
 
     @Transactional

@@ -3,7 +3,7 @@ package org.sgaa.event.rule;
 import java.util.OptionalInt;
 
 /**
- * 活动报名人数与名额规则（sgaa/SPEC.md 4.4 节）。移植自原型 isValidAttendees、getEventRemaining。
+ * 活动报名人数与名额规则（docs/spec/SPEC.md 4.4 节）。移植自原型 isValidAttendees、getEventRemaining。
  *
  * <p>这里只做提交前的校验；真正防超员靠数据库条件更新（docs/database.md 4.4 节），两者都要有。
  */

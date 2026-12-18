@@ -17,7 +17,6 @@ import javax.crypto.spec.SecretKeySpec;
 import org.sgaa.auth.AuthProperties;
 import org.sgaa.auth.TokenRealm;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -45,8 +44,7 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>声明：iss 固定为 sgaa，aud 为 member 或 admin，sub 为 member.id 或 sys_user.id；</li>
  *   <li>令牌里不放权限和个人信息。权限每次请求按账号现查（后台改了角色立即生效），见 auth.security.JwtAuthFilter。</li>
  * </ul>
- * 开发环境没配密钥时临时生成随机密钥并告警：重启后已发出的 access token 失效，前端会自动用 refresh token 换新的，
- * 用户无感。正式环境（prod）没配密钥直接启动失败。
+ * 应用启动时所有环境都要求配置密钥，只有单元测试可显式启用临时密钥。
  */
 @Slf4j
 @Component
@@ -62,8 +60,8 @@ public class JwtTokenService {
     private final Clock clock;
 
     @Autowired
-    public JwtTokenService(AuthProperties properties, Clock clock, Environment environment) {
-        this(properties, clock, !environment.matchesProfiles("prod"));
+    public JwtTokenService(AuthProperties properties, Clock clock) {
+        this(properties, clock, false);
     }
 
     /** @param allowRandomSecret 未配置密钥时是否临时生成随机密钥（正式环境为 false）；测试也用这个构造器 */
