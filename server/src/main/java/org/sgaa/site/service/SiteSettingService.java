@@ -2,6 +2,7 @@ package org.sgaa.site.service;
 
 import org.sgaa.site.entity.SiteSetting;
 import org.sgaa.site.mapper.SiteSettingMapper;
+import org.sgaa.site.rule.SiteSettingRules;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -28,6 +29,13 @@ public class SiteSettingService {
         }
         JsonNode version = value.get("version");
         return version == null || version.isNull() ? null : version.asString();
+    }
+
+    /** 站点基本信息里的公众号二维码（upload_file.id）；未设置时为 null。文章末尾“关注公众号”区块用。 */
+    public Long wechatQrFileId() {
+        JsonNode value = read(SiteSettingRules.KEY_PROFILE);
+        JsonNode id = value == null ? null : value.get("wechatQrFileId");
+        return id == null || !id.isIntegralNumber() ? null : id.asLong();
     }
 
     private JsonNode read(String key) {

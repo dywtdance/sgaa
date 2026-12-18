@@ -12,13 +12,8 @@ export const pageRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/member/MemberListView.vue'),
     meta: { title: '会员审核', menu: true },
   },
-  { path: 'articles', name: 'ArticleList', component: placeholder, meta: { title: '文章与富文本', menu: true } },
-  {
-    path: 'photos',
-    name: 'PhotoList',
-    component: () => import('@/views/photo/PhotoListView.vue'),
-    meta: { title: '照片墙管理', menu: true },
-  },
+  { path: 'articles', name: 'ArticleList', component: () => import('@/views/article/ArticleListView.vue'), meta: { title: '文章与富文本', menu: true } },
+  { path: 'photos', name: 'PhotoList', component: placeholder, meta: { title: '照片墙管理', menu: true } },
   { path: 'events', name: 'EventList', component: placeholder, meta: { title: '活动管理', menu: true } },
   {
     path: 'categories',

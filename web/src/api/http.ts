@@ -30,6 +30,9 @@ export class ApiError extends Error {
 export const ErrorCodes = {
   UNAUTHORIZED: 40100,
   FORBIDDEN: 40300,
+  /** 待审核、已驳回的会员做认证会员才能做的事（点赞、收藏、评论、报名） */
+  MEMBER_NOT_APPROVED: 40301,
+  ACCOUNT_DISABLED: 40302,
   PASSWORD_CHANGE_REQUIRED: 40303,
   CAPTCHA_INVALID: 40002,
   LOGIN_FAILED: 40004,

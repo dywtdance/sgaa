@@ -14,3 +14,13 @@ export function formatShortTime(value: string | null | undefined, now: Date = ne
 function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
+
+/** 日期部分，如“2026-09-01”；文章发布时间、评论时间等不需要精确到分钟的场合 */
+export function formatDate(value: string | null | undefined): string {
+  return value ? value.slice(0, 10) : ''
+}
+
+/** 计数超过一万显示“1.2万” */
+export function formatCount(n: number): string {
+  return n >= 10_000 ? `${(Math.floor(n / 1000) / 10).toFixed(1).replace(/\.0$/, '')}万` : String(n)
+}
