@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Tabbar, TabbarItem } from 'vant'
+import { ConfigProvider } from 'vant'
+import ContourBackground from '@/components/ContourBackground.vue'
 import { useRoute } from 'vue-router'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import PrimaryHeader from '@/components/PrimaryHeader.vue'
@@ -11,7 +12,13 @@ const route = useRoute()
 const auth = useAuthStore()
 const notifications = useNotificationStore()
 const applyDraft = useApplyDraftStore()
-// 底部标签栏与一级页面顶栏只在五个一级页面显示（sgaa/design/mobile/README.md 2.1、2.2 节），由路由 meta.tabbar 标记
+const theme = {
+  primaryColor: 'var(--accent)',
+  textColor: 'var(--ink)',
+  textColor2: 'var(--muted)',
+  background: 'var(--bg)',
+}
+const wechat = /MicroMessenger/i.test(navigator.userAgent)
 const showTabbar = computed(() => route.meta.tabbar === true)
 
 // 未读数：登录、换账号时立即取；切换页面、回到本页、停留每 60 秒时刷新（30 秒内不重复请求）；退出后清零
@@ -58,15 +65,11 @@ watch(
 </script>
 
 <template>
-  <PrimaryHeader v-if="showTabbar" />
-  <main class="page" :class="{ 'page--with-tabbar': showTabbar }">
-    <RouterView />
-  </main>
-  <Tabbar v-if="showTabbar" route safe-area-inset-bottom class="app-tabbar">
-    <TabbarItem to="/" icon="home-o">首页</TabbarItem>
-    <TabbarItem to="/photos" icon="photo-o">照片</TabbarItem>
-    <TabbarItem to="/articles" icon="description-o">文章</TabbarItem>
-    <TabbarItem to="/events" icon="calendar-o">活动</TabbarItem>
-    <TabbarItem to="/me" icon="user-o">我的</TabbarItem>
-  </Tabbar>
+  <ConfigProvider :theme-vars="theme" theme-vars-scope="global" :class="{ wechat }">
+    <ContourBackground />
+    <PrimaryHeader v-if="showTabbar" />
+    <main class="page" :class="{ 'page--with-tabbar': showTabbar, 'page--reading': route.name !== 'home' }">
+      <RouterView />
+    </main>
+  </ConfigProvider>
 </template>

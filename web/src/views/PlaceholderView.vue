@@ -1,25 +1,28 @@
 <script setup lang="ts">
+import { Button } from 'vant'
 import { useRoute } from 'vue-router'
+import EmptyState from '@/components/EmptyState.vue'
+import SectionHeading from '@/components/SectionHeading.vue'
+import TopBar from '@/components/TopBar.vue'
 
 const route = useRoute()
 </script>
 
 <template>
-  <section class="placeholder">
-    <h1>{{ route.meta.title ?? '页面' }}</h1>
-    <p>待开发，版面以 <code>sgaa/design/mobile/README.md</code> 与设计稿 v2 为准。</p>
+  <TopBar v-if="!route.meta.tabbar" :title="route.meta.title ?? ''" />
+  <section class="container placeholder">
+    <EmptyState v-if="route.name === 'not-found'" image="error" />
+    <template v-else>
+      <SectionHeading v-if="route.meta.tabbar" page eyebrow="韶关学院校友会" :title="route.meta.title ?? ''" />
+      <EmptyState :description="route.meta.title + '正在整理中，欢迎稍后再来。'">
+        <Button to="/">返回首页</Button>
+      </EmptyState>
+    </template>
   </section>
 </template>
 
 <style scoped>
 .placeholder {
-  padding: var(--space-6) var(--space-4);
-  color: var(--text-secondary);
-  font-size: var(--fs-base);
-}
-.placeholder h1 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-lg);
-  color: var(--text-strong);
+  padding-block: var(--section-gap);
 }
 </style>
