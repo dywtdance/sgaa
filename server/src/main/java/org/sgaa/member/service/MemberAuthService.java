@@ -1,7 +1,9 @@
 package org.sgaa.member.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.sgaa.auth.TokenRealm;
@@ -13,15 +15,21 @@ import org.sgaa.auth.token.AuthTokens;
 import org.sgaa.auth.token.JwtTokenService;
 import org.sgaa.auth.token.RefreshResult;
 import org.sgaa.auth.token.RefreshTokenService;
+import org.sgaa.auth.token.TokenHashes;
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.log.LogMasks;
+import org.sgaa.common.redis.RedisCounter;
 import org.sgaa.common.web.ClientInfo;
 import org.sgaa.member.dto.MemberAuthDto;
+import org.sgaa.member.emailcode.EmailCodePurpose;
+import org.sgaa.member.emailcode.EmailCodeService;
 import org.sgaa.member.entity.Member;
 import org.sgaa.member.entity.MemberWechat;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.mapper.MemberWechatMapper;
+import org.sgaa.member.rule.EmailCodeRules;
+import org.sgaa.member.rule.MemberProfileRules;
 import org.sgaa.member.security.MemberPrincipal;
 import org.sgaa.notify.service.NotificationService;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,11 +55,18 @@ import lombok.extern.slf4j.Slf4j;
 public class MemberAuthService {
 
     private static final TokenRealm REALM = TokenRealm.MEMBER;
+    static final Duration RESET_SUBMIT_WINDOW = Duration.ofMinutes(15);
+    static final int MAX_RESET_SUBMIT_PER_EMAIL = 10;
+    static final int MAX_RESET_SUBMIT_PER_IP = 30;
+    private static final String RESET_EMAIL_RATE_PREFIX = "sgaa:rate:password-reset:email:";
+    private static final String RESET_IP_RATE_PREFIX = "sgaa:rate:password-reset:ip:";
 
     private final MemberMapper memberMapper;
     private final MemberWechatMapper wechatMapper;
     private final PasswordEncoder passwordEncoder;
     private final CaptchaService captchaService;
+    private final EmailCodeService emailCodes;
+    private final RedisCounter counter;
     private final LoginAttemptGuard attemptGuard;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
@@ -142,6 +157,73 @@ public class MemberAuthService {
         return issue(member.getId(), false, client);
     }
 
+    /**
+     * 找回密码时发送邮箱验证码。只对已验证的会员邮箱实际发信；未注册或未验证邮箱同样执行滑块校验、冷却与频控，
+     * 并返回相同的响应，避免被用来探测账号。
+     */
+    public MemberAuthDto.EmailCodeSent sendPasswordResetCode(MemberAuthDto.EmailCodeRequest request, ClientInfo client) {
+        return emailCodes.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, request.email(), request.captchaToken(),
+                client.ip(), () -> Optional.ofNullable(findByVerifiedEmail(request.email())).map(Member::getId));
+    }
+
+    /**
+     * 通过邮箱验证码重置密码（docs/spec/PHASE1_REQUIREMENTS.md 3.4）。
+     *
+     * <p>验证码核对与作废在 Redis 原子完成，避免并发提交复用同一验证码；与账号相关的密码校验（不能与登录名或原密码相同）
+     * 放在核销验证码之后，避免未持有验证码的请求借错误信息探测账号或猜测原密码。
+     * 成功后作废该会员在全部设备上的 refresh token、清理临时密码通知与登录失败锁定计数，不自动签发新令牌。
+     */
+    @Transactional
+    public void resetPassword(MemberAuthDto.ResetPasswordRequest request, ClientInfo client) {
+        String emailError = MemberProfileRules.checkEmail(request.email());
+        if (emailError != null) {
+            throw BizException.badRequest(emailError);
+        }
+        String passwordError = CredentialRules.checkPassword(request.newPassword(), null);
+        if (passwordError != null) {
+            throw BizException.badRequest(passwordError);
+        }
+        if (!EmailCodeRules.isWellFormed(request.emailCode())) {
+            throw new BizException(ErrorCode.EMAIL_CODE_INVALID, "请输入邮箱收到的 " + EmailCodeRules.LENGTH + " 位验证码");
+        }
+        String normalizedEmail = EmailCodeRules.normalizeEmail(request.email());
+        String emailHash = TokenHashes.sha256Hex(normalizedEmail);
+        if (counter.increment(RESET_IP_RATE_PREFIX + client.ip(), RESET_SUBMIT_WINDOW) > MAX_RESET_SUBMIT_PER_IP) {
+            log.info("找回密码提交过于频繁 ip={}", client.ip());
+            throw new BizException(ErrorCode.TOO_MANY_REQUESTS, "操作过于频繁，请稍后再试");
+        }
+        if (counter.increment(RESET_EMAIL_RATE_PREFIX + emailHash, RESET_SUBMIT_WINDOW) > MAX_RESET_SUBMIT_PER_EMAIL) {
+            log.info("找回密码提交次数已达上限 email={} ip={}", LogMasks.email(normalizedEmail), client.ip());
+            throw new BizException(ErrorCode.TOO_MANY_REQUESTS, "操作过于频繁，请稍后再试");
+        }
+
+        emailCodes.verifyAndConsume(EmailCodePurpose.RESET_PASSWORD, normalizedEmail, request.emailCode());
+
+        Member member = findByVerifiedEmail(normalizedEmail);
+        if (member == null) {
+            throw new BizException(ErrorCode.EMAIL_CODE_INVALID, "邮箱验证码已失效，请重新获取");
+        }
+        String usernameCheck = CredentialRules.checkPassword(request.newPassword(), member.getUsername());
+        if (usernameCheck != null) {
+            throw BizException.badRequest(usernameCheck + "，请重新获取验证码");
+        }
+        if (passwordEncoder.matches(request.newPassword(), member.getPasswordHash())) {
+            throw BizException.badRequest("新密码不能与原密码相同，请重新获取验证码");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        memberMapper.update(null, new LambdaUpdateWrapper<Member>()
+                .set(Member::getPasswordHash, passwordEncoder.encode(request.newPassword()))
+                .set(Member::getMustChangePassword, false)
+                .set(Member::getTempPasswordExpiresAt, null)
+                .set(Member::getUpdateTime, now)
+                .eq(Member::getId, member.getId()));
+        refreshTokenService.revokeAll(REALM, member.getId(), RefreshTokenService.REASON_PASSWORD_RESET);
+        notifications.expireTempPasswords(member.getId());
+        attemptGuard.reset(REALM, member.getUsername());
+        attemptGuard.reset(REALM, normalizedEmail);
+        log.info("会员已通过邮箱找回密码 memberId={} ip={}", member.getId(), client.ip());
+    }
+
     /** 认证申请提交后直接登录（MemberApplicationService）。 */
     AuthTokens issue(long memberId, boolean mustChangePassword, ClientInfo client) {
         return new AuthTokens(jwtTokenService.issue(REALM, memberId),
@@ -155,12 +237,16 @@ public class MemberAuthService {
 
     private Member findByAccount(String account) {
         if (account.contains("@")) {
-            // 只有验证过的邮箱能登录；验证过的邮箱唯一（email_verified_key 唯一索引）
-            return memberMapper.selectOne(new LambdaQueryWrapper<Member>()
-                    .eq(Member::getEmail, account)
-                    .isNotNull(Member::getEmailVerifiedAt));
+            return findByVerifiedEmail(account);
         }
         return memberMapper.selectOne(new LambdaQueryWrapper<Member>().eq(Member::getUsername, account));
+    }
+
+    /** 只有验证过的邮箱能登录和找回密码；验证过的邮箱唯一（email_verified_key 唯一索引）。 */
+    private Member findByVerifiedEmail(String email) {
+        return memberMapper.selectOne(new LambdaQueryWrapper<Member>()
+                .eq(Member::getEmail, EmailCodeRules.normalizeEmail(email))
+                .isNotNull(Member::getEmailVerifiedAt));
     }
 
     /** 最近登录时间；update_time 保持原值，它只反映资料被改的时间。 */

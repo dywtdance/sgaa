@@ -72,6 +72,7 @@
 | 文件 | 章节 | 在改的内容 | 状态 |
 | :--- | :--- | :--- | :--- |
 | `server/`（`site`）、`admin/`（分类与站点设置）、`AGENTS.md`、`docs/` | 第 04 步：后台分类管理与站点设置 | 第 04 步后台内容基础（feat/site-settings） | 已完成 |
+| `server/`（`member`、`notify`、`config`）、`web/`、`AGENTS.md`、`docs/` | 找回密码（邮箱验证码）及文档 | 第 11 步找回密码（feat/password-recovery） | 已完成 |
 | `AGENTS.md`、`README.md`、`docs/`、`deploy/`、`server/`、`admin/`、CI | 环境、验证、任务单及审查项 | 第 1 步审查修复 | 已完成 |
 | `AGENTS.md`、`README.md`、`docs/`、`deploy/`、环境配置、CI 与 PR 模板 | 规范索引、需求、设计、本机开发与验证 | 开工准备（codex/project-prep） | 已完成 |
 | `AGENTS.md`、`README.md` | 全文 | 从原型仓库复制并按 `server/`、`web/`、`admin/` 新结构改写路径 | 已完成 |

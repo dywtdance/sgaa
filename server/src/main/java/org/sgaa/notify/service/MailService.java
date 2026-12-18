@@ -38,6 +38,7 @@ public class MailService {
 
     public static final String CHANNEL = "email";
     public static final String TEMPLATE_VERIFY_CODE = "email.verify";
+    public static final String TEMPLATE_PASSWORD_RESET = "email.password_reset";
 
     private final ObjectProvider<JavaMailSender> senders;
     private final NotificationDeliveryMapper deliveryMapper;
@@ -45,18 +46,32 @@ public class MailService {
     private final Clock clock;
 
     /**
-     * 发送邮箱验证码。发不出去时记一条失败记录并抛出 {@link ErrorCode#MAIL_SEND_FAILED}。
+     * 发送邮箱验证码（默认模板 {@link #TEMPLATE_VERIFY_CODE}）。发不出去时记一条失败记录并抛出
+     * {@link ErrorCode#MAIL_SEND_FAILED}。
      *
      * @param action   在做什么，写进正文
      * @param memberId 收件会员；申请认证时账号还没建，为 null
      */
     public void sendVerificationCode(String to, String code, String action, Duration ttl, Long memberId) {
+        sendVerificationCode(to, code, action, EmailCodeMail.DEFAULT_IGNORE_HINT, TEMPLATE_VERIFY_CODE, ttl, memberId);
+    }
+
+    /**
+     * 发送指定用途的邮箱验证码。发不出去时记一条失败记录并抛出 {@link ErrorCode#MAIL_SEND_FAILED}。
+     *
+     * @param action       在做什么，写进正文
+     * @param ignoreHint   非本人操作时的说明，写进正文
+     * @param templateCode 写入 notification_delivery.template_code 的模板编码
+     * @param memberId     收件会员；申请认证时账号还没建，为 null
+     */
+    public void sendVerificationCode(String to, String code, String action, String ignoreHint, String templateCode,
+            Duration ttl, Long memberId) {
         NotificationDelivery delivery = new NotificationDelivery();
         delivery.setChannel(CHANNEL);
         delivery.setRecipientType("member");
         delivery.setRecipientId(memberId);
         delivery.setToAddress(to);
-        delivery.setTemplateCode(TEMPLATE_VERIFY_CODE);
+        delivery.setTemplateCode(isBlank(templateCode) ? TEMPLATE_VERIFY_CODE : templateCode);
         delivery.setRetryCount(0);
 
         JavaMailSender sender = senders.getIfAvailable();
@@ -72,7 +87,7 @@ public class MailService {
             helper.setFrom(from.from(), siteName);
             helper.setTo(to);
             helper.setSubject(EmailCodeMail.subject(siteName));
-            helper.setText(EmailCodeMail.body(siteName, action, code, ttl), false);
+            helper.setText(EmailCodeMail.body(siteName, action, ignoreHint, code, ttl), false);
             sender.send(message);
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             // 异常信息里可能带收件地址（如“Invalid Addresses”），记录前先打码；堆栈里也会有，所以不记堆栈

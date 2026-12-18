@@ -61,6 +61,24 @@ public final class MemberAuthDto {
     }
 
     /**
+     * 通过邮箱验证码重置密码（member.service.MemberAuthService）。
+     *
+     * @param email       已验证的会员邮箱
+     * @param emailCode   邮箱收到的 6 位验证码（一次有效）
+     * @param newPassword 新密码（8–64 位，含字母和数字，不能与登录名或原密码相同）
+     */
+    public record ResetPasswordRequest(
+            @NotBlank(message = "请填写邮箱") String email,
+            @NotBlank(message = "请输入邮箱验证码") String emailCode,
+            @NotBlank(message = "请输入新密码") @Size(max = 64, message = "密码长度为 8–64 位") String newPassword) {
+
+        @Override
+        public String toString() {
+            return "ResetPasswordRequest[]";
+        }
+    }
+
+    /**
      * 首次提交认证申请（游客）。邮箱必填并用验证码验证，手机号选填（docs/database.md 第 7 节 2026-12-14）。
      * 不再要安全验证：获取邮箱验证码时已经过了一次拼图滑块，提交时又必须带上邮箱验证码。
      *

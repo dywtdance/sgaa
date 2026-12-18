@@ -48,6 +48,22 @@ public class EmailCodeStore {
             return n
             """, Long.class);
 
+    static final RedisScript<Long> CHECK_AND_DELETE = RedisScript.of("""
+            local code = redis.call('HGET', KEYS[1], 'code')
+            if not code then
+                return -1
+            end
+            if code == ARGV[1] then
+                redis.call('DEL', KEYS[1])
+                return 0
+            end
+            local n = redis.call('HINCRBY', KEYS[1], 'fails', 1)
+            if n >= tonumber(ARGV[2]) then
+                redis.call('DEL', KEYS[1])
+            end
+            return n
+            """, Long.class);
+
     private final StringRedisTemplate redis;
 
     /** 保存新验证码；同一个键上的旧验证码随即失效，错误次数从 0 算起。 */
@@ -63,6 +79,16 @@ public class EmailCodeStore {
      */
     public long check(String key, String code, int maxFailures) {
         Long r = redis.execute(CHECK, List.of(key), code, Integer.toString(maxFailures));
+        return r == null ? MISSING : r;
+    }
+
+    /**
+     * 比对并在正确时原子删除，保证并发提交同一验证码只有一个能通过。
+     *
+     * @return {@link #MISSING}、{@link #MATCHED}（已删除），或累计输错次数（到 {@code maxFailures} 时验证码已被删除）
+     */
+    public long checkAndDelete(String key, String code, int maxFailures) {
+        Long r = redis.execute(CHECK_AND_DELETE, List.of(key), code, Integer.toString(maxFailures));
         return r == null ? MISSING : r;
     }
 

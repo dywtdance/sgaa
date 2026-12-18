@@ -55,7 +55,9 @@ public class SecurityConfig {
         "/share/**",
         // 微信服务器的回调（地址校验与推送），靠签名而不是登录态（wechat.service.WechatInboundService）
         "/wechat/callback",
-        "/auth/captcha", "/auth/captcha/check", "/auth/email-code", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/apply",
+        "/auth/captcha", "/auth/captcha/check", "/auth/email-code",
+        "/auth/password-reset/email-code", "/auth/password-reset",
+        "/auth/login", "/auth/refresh", "/auth/logout", "/auth/apply",
         // 开发联调用的微信扫码模拟，只在 SGAA_WECHAT_SIMULATE=true 时存在（wechat.controller.DevWechatController）
         "/dev/wechat-ticket"};
 

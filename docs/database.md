@@ -94,7 +94,7 @@ erDiagram
 * **登录方式**：用户名或已验证的邮箱 + 密码；邮箱验证码；电脑端微信扫码；微信内静默授权。
 * **找回密码**：微信扫码或邮箱验证码自助找回；都不可用时由后台重置临时密码（72 小时有效，`temp_password_expires_at`）。
 * **邮箱**：申请认证时必填，并用邮箱验证码验证（2026-12-14 起）；提交时核对验证码，账号建好即为已验证。只有验证过的邮箱才唯一（生成列 `email_verified_key` 上的唯一索引）。实体类中这一列须设为只读，应用不得写入。`email` 列本身仍可空：邮箱验证上线前提交的申请可能没有邮箱，这类会员被驳回后重新提交时要补填并验证。
-* **邮箱验证码**（`member.emailcode.EmailCodeService`）：6 位数字，10 分钟有效，用一次即作废，输错 5 次作废；只存 Redis，键名用邮箱（转小写）的 SHA-256。获取验证码要先过拼图滑块；同一邮箱 60 秒一次、24 小时最多 10 次，同一 IP 1 小时最多 20 次。获取时不检查邮箱是否已被占用，查重放在提交时、核对验证码之后，避免被用来探测某个邮箱有没有注册。被驳回后重新提交时，邮箱没改且已验证的不用再收验证码。
+* **邮箱验证码**（`member.emailcode.EmailCodeService`）：6 位数字，10 分钟有效，用一次即作废，输错 5 次作废；只存 Redis，键名按用途区分并含邮箱（转小写）的 SHA-256（不同用途的验证码不能混用）。获取验证码要先过拼图滑块；同一邮箱 60 秒一次、24 小时最多 10 次，同一 IP 1 小时最多 20 次（跨用途共用冷却与频控）。注册/重提（`BIND`）获取时不检查邮箱是否已被占用，查重放在提交时、核对验证码之后，避免被用来探测某个邮箱有没有注册；被驳回后重新提交时，邮箱没改且已验证的不用再收验证码。找回密码（`RESET_PASSWORD`）仅向已验证的会员邮箱实际发信，未注册或未验证邮箱同样执行滑块与频控并返回相同的响应；提交重置时通过 Lua 脚本（`EmailCodeStore.checkAndDelete`）原子核对并删除验证码（防止并发复用），并另设同一邮箱 15 分钟 10 次、同一 IP 15 分钟 30 次的提交频控。
 * **手机号**：选填，仅作联系方式，不验证，不唯一。（V1 脚本里 `member.phone` 列注释“与邮箱至少填一个”已过时，以本节为准；下次有 `member` 表的迁移时顺带改掉。）
 * **前台显示**：「昵称 · 2016 届」；`grad_year` 是毕业年份，不再单独存届别。后台和报名名单显示真名。
 * **隐私同意**：记在 `member.privacy_version` 与 `privacy_agreed_at`，不单独建表。
@@ -158,7 +158,7 @@ erDiagram
   * 落地方式：通知类型 `password.reset`，`expires_at` 为临时密码截止时间。会员改密、管理员再次重置时立即改写正文并清空 `expires_at`；过期的由每小时一次的定时任务改写；两次任务之间过期的，读取时按「已失效」显示（`notify.rule.TempPasswordNotice`）。
   * 临时密码同时显示给执行重置的管理员一次：只在电脑上用、又忘了密码的会员登录不了、看不到站内信，需要管理员线下告知（`docs/spec/PHASE1_REQUIREMENTS.md` 3.4）。
 * **收件箱与已读**（`notify.service.NotificationInboxService`）：会员看到发给自己的通知和全站公告；后台账号看到 `required_permission` 为空或是自己拥有的权限的后台通知。已读写 `notification_read`（`INSERT IGNORE`，重复标记不报错）。**账号创建之前发出的通知一律算已读**，新账号不会一进来就有一堆未读。会员临时密码改密前也能看通知（微信内免密登录的会员要从站内信里拿到临时密码）。
-* **验证码邮件**：只在 `notification_delivery` 记"发过、发给谁、成功与否"，验证码本身不入库。落地方式：`channel = email`、`template_code = email.verify`、`notification_id` 为空；申请时账号还没建，`recipient_type = member`、`recipient_id` 为空。发送失败记 `failed`，`error_msg` 里的邮箱地址打码（`notify.service.MailService`）。
+* **验证码邮件**：只在 `notification_delivery` 记"发过、发给谁、成功与否"，验证码本身不入库。落地方式：`channel = email`、`notification_id` 为空，`template_code` 按用途分别为 `email.verify`（申请认证/重提）和 `email.password_reset`（找回密码）；申请时账号还没建，`recipient_type = member`、`recipient_id` 为空，找回密码时写入对应会员 ID。发送失败记 `failed`，`error_msg` 里的邮箱地址打码（`notify.service.MailService`）。
 
 ### 4.7 微信与站点
 

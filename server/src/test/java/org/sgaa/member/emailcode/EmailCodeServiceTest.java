@@ -18,6 +18,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.redis.RedisCounter;
 import org.sgaa.member.dto.MemberAuthDto;
+import org.sgaa.notify.rule.EmailCodeMail;
 import org.sgaa.notify.service.MailService;
 
 class EmailCodeServiceTest {
@@ -64,7 +66,8 @@ class EmailCodeServiceTest {
         ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
         verify(store).save(eq(CODE_KEY), stored.capture(), eq(EmailCodeService.TTL));
         assertTrue(stored.getValue().matches("\\d{6}"));
-        verify(mail).sendVerificationCode(EMAIL, stored.getValue(), "验证邮箱", EmailCodeService.TTL, null);
+        verify(mail).sendVerificationCode(EMAIL, stored.getValue(), "验证邮箱", EmailCodeMail.DEFAULT_IGNORE_HINT,
+                MailService.TEMPLATE_VERIFY_CODE, EmailCodeService.TTL, null);
         assertFalse(CODE_KEY.contains("@"), "Redis 键名里不放邮箱原文");
     }
 
@@ -111,7 +114,8 @@ class EmailCodeServiceTest {
     @Test
     void failedMailDropsTheCodeAndTheCooldownSoTheUserCanRetry() {
         BizException failure = new BizException(ErrorCode.MAIL_SEND_FAILED);
-        doThrow(failure).when(mail).sendVerificationCode(anyString(), anyString(), anyString(), any(), isNull());
+        doThrow(failure).when(mail).sendVerificationCode(anyString(), anyString(), anyString(), anyString(), anyString(),
+                any(), isNull());
         assertSame(failure, assertThrows(BizException.class,
                 () -> service.send(EmailCodePurpose.BIND, EMAIL, CAPTCHA_TOKEN, "10.0.0.2", null)));
         verify(store).delete(CODE_KEY);
@@ -152,7 +156,41 @@ class EmailCodeServiceTest {
     @Test
     void memberIdIsPassedToTheDeliveryRecord() {
         service.send(EmailCodePurpose.BIND, EMAIL, CAPTCHA_TOKEN, "10.0.0.2", 30L);
-        verify(mail).sendVerificationCode(eq(EMAIL), anyString(), anyString(), any(), eq(30L));
+        verify(mail).sendVerificationCode(eq(EMAIL), anyString(), anyString(), anyString(),
+                eq(MailService.TEMPLATE_VERIFY_CODE), any(), eq(30L));
         verify(store, never()).delete(anyString());
+    }
+
+    @Test
+    void sendIfEligibleSkipsStorageAndMailWithoutRevealingIneligibility() {
+        MemberAuthDto.EmailCodeSent sent = service.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, EMAIL, CAPTCHA_TOKEN,
+                "10.0.0.2", Optional::empty);
+        assertEquals(60, sent.cooldown());
+        assertEquals(600, sent.expiresIn());
+        verify(captcha).verify(CAPTCHA_TOKEN);
+        verify(store).startCooldown(COOLDOWN_KEY, EmailCodeService.COOLDOWN);
+        verify(store, never()).save(anyString(), anyString(), any());
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void sendIfEligibleUsesResetPurposeKeyAndTemplate() {
+        service.sendIfEligible(EmailCodePurpose.RESET_PASSWORD, EMAIL, CAPTCHA_TOKEN, "10.0.0.2", () -> Optional.of(30L));
+        verify(store).save(eq("sgaa:email-code:reset-password:" + HASH), anyString(), eq(EmailCodeService.TTL));
+        verify(mail).sendVerificationCode(eq(EMAIL), anyString(), eq("找回密码"), eq("你的密码不会被修改"),
+                eq(MailService.TEMPLATE_PASSWORD_RESET), eq(EmailCodeService.TTL), eq(30L));
+    }
+
+    @Test
+    void verifyAndConsumeCallsAtomicCheckAndDelete() {
+        String resetKey = "sgaa:email-code:reset-password:" + HASH;
+        when(store.checkAndDelete(resetKey, "654321", 5)).thenReturn(EmailCodeStore.MATCHED);
+        service.verifyAndConsume(EmailCodePurpose.RESET_PASSWORD, " " + EMAIL + " ", " 654321 ");
+        verify(store).checkAndDelete(resetKey, "654321", 5);
+        verify(store, never()).check(anyString(), anyString(), anyInt());
+
+        when(store.checkAndDelete(resetKey, "654321", 5)).thenReturn(EmailCodeStore.MISSING);
+        assertEquals(ErrorCode.EMAIL_CODE_INVALID, assertThrows(BizException.class,
+                () -> service.verifyAndConsume(EmailCodePurpose.RESET_PASSWORD, EMAIL, "654321")).getErrorCode());
     }
 }
