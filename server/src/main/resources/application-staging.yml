@@ -30,7 +30,7 @@ sgaa:
   public-base-url: ${SGAA_PUBLIC_BASE_URL}
   # 备案前由 Nginx 提供静态文件。
   storage:
-    type: local
+    type: ${SGAA_STORAGE_TYPE:local}
     local:
       root-dir: ${SGAA_UPLOAD_DIR:/srv/sgaa/uploads}
       public-url-prefix: ${SGAA_UPLOAD_URL_PREFIX:/uploads}

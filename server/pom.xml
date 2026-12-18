@@ -25,6 +25,8 @@
         <zxing.version>3.5.4</zxing.version>
         <!-- OSHI 7.x 的 oshi-core 用 JNA，支持 JDK 8+；oshi-core-ffm 要 JDK 25，这里不用 -->
         <oshi.version>7.8.0</oshi.version>
+        <cos.version>5.6.279</cos.version>
+        <imageio-webp.version>3.13.0</imageio-webp.version>
         <!-- lombok.version 由 spring-boot-dependencies 管理 -->
     </properties>
 
@@ -101,6 +103,18 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- 后端直传 COS；JDK ImageIO 自带 JPEG、PNG、GIF，WebP 用纯 Java 解码器。 -->
+        <dependency>
+            <groupId>com.qcloud</groupId>
+            <artifactId>cos_api</artifactId>
+            <version>${cos.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${imageio-webp.version}</version>
+        </dependency>
+
         <!-- 富文本白名单清洗（sanitize） -->
         <dependency>
             <groupId>org.jsoup</groupId>
@@ -130,6 +144,11 @@
         </dependency>
 
         <!-- 测试 -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

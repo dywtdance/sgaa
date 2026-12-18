@@ -61,6 +61,13 @@ management:
       enabled: false
 
 sgaa:
+  storage:
+    # dev、staging 通过 SGAA_STORAGE_TYPE=cos 切换到测试桶。prod 只允许独立的正式桶。
+    # COS_SECRET_ID 和 COS_SECRET_KEY 只读进程环境，不接受命令行覆盖。
+    cos:
+      region: ${COS_REGION:}
+      bucket: ${COS_BUCKET:}
+      public-url-prefix: ${COS_PUBLIC_URL_PREFIX:}
   # 登录态：双令牌（一期计划“选型 · 登录态”，auth.AuthProperties）。access JWT 放请求头；refresh token 放 HttpOnly Cookie，
   # 只发往本领域的认证接口，服务端只存其哈希、每次刷新轮换。前台与后台的密钥、Cookie 都分开；密钥在各环境配置里，测试与正式不同。
   auth:

@@ -6,9 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
-
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -18,8 +15,6 @@ import lombok.extern.slf4j.Slf4j;
  * <p>先写临时文件再原子改名，避免读到写了一半的图片。
  */
 @Slf4j
-@Component
-@ConditionalOnProperty(prefix = "sgaa.storage", name = "type", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorage implements FileStorage {
 
     private final Path root;
