@@ -16,12 +16,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 domain=sgaa.test
 nginx_image="${NGINX_IMAGE:-nginx:1.26}"
-pebble_image="${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:latest}"
+pebble_image="${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef}"
 acme_ref="${ACME_SH_REF:-3.1.1}"
 report="${DRILL_REPORT:-$PWD/drill-https.md}"
 work="$(mktemp -d)"
-nginx_name=sgaa-drill-nginx
-pebble_name=sgaa-drill-pebble
+nginx_name=sgaa-drill-nginx-$$
+pebble_name=sgaa-drill-pebble-$$
 failures=0
 t_start=$(date +%s)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 每日备份与隔离库恢复演练（第 15 步验收 2）。按 deploy/README.md 第 11、12 节的真实脚本走一遍：
 # 只读账号 mysqldump → age 加密 → 上传私有桶 → 核对 30 天保留规则 → 用离线私钥下载、解密 → 恢复到隔离库 → 逐表核对行数。
-# 对象存储用 MinIO 代替 COS（同为 S3 接口、同样的 SigV4 签名），权限按 COS CAM 的建议拆成“只能上传”和“可以下载”两把密钥。
+# 对象存储用 MinIO 验证 S3 SigV4 请求，真实 COS 兼容性另验。仅在隔离的演练机运行。
 #
 #   用法：DRILL_MYSQL_CONTAINER=<容器名> [DRILL_SOURCE_DB=sgaa_dev] deploy/drill/backup-drill.sh
 #   前提：容器里是已经由 Flyway 建好表、有数据的 MySQL 8.4，环境变量里有 MYSQL_ROOT_PASSWORD（CI 的 dev-stack 任务正是如此）
@@ -14,19 +14,23 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 container="${DRILL_MYSQL_CONTAINER:?设置 DRILL_MYSQL_CONTAINER 为 MySQL 容器名}"
 source_db="${DRILL_SOURCE_DB:-sgaa_dev}"
-target_db="${source_db}_restore_drill"
-minio_image="${MINIO_IMAGE:-minio/minio:latest}"
-mc_image="${MC_IMAGE:-minio/mc:latest}"
+[[ "$source_db" == sgaa_dev ]] || { echo '演练只允许使用 sgaa_dev' >&2; exit 2; }
+suffix="$(openssl rand -hex 5)"
+target_db="${source_db}_restore_drill_${suffix}"
+backup_user="sgaa_backup_${suffix}"
+# Docker Hub 原仓库已不可拉取。演练固定 linux/amd64 镜像摘要，来源见 deploy/README.md 第 12 节。
+minio_image="${MINIO_IMAGE:-ghcr.io/projekt-manager-org/minio@sha256:a1a8bd4ac40ad7881a245bab97323e18f971e4d4cba2c2007ec1bedd21cbaba2}"
+mc_image="${MC_IMAGE:-ghcr.io/projekt-manager-org/mc@sha256:eb4ea9884b77704230e2423e9004d2fa738dc272876b9cc41a297d29443b8780}"
 bucket=sgaa-backup-drill
 report="${DRILL_REPORT:-$PWD/drill-backup.md}"
 work="$(mktemp -d)"
-minio_name=sgaa-drill-minio
+minio_name="sgaa-drill-minio-${suffix}"
 failures=0
 t_start=$(date +%s)
 
 cleanup() {
     docker rm -f "$minio_name" >/dev/null 2>&1 || true
-    root_sql "DROP DATABASE IF EXISTS \`${target_db}\`; DROP USER IF EXISTS 'sgaa_backup'@'localhost';" >/dev/null 2>&1 || true
+    root_sql "DROP DATABASE IF EXISTS \`${target_db}\`; DROP USER IF EXISTS '${backup_user}'@'localhost';" >/dev/null 2>&1 || true
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -39,13 +43,14 @@ check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; el
 rand() { openssl rand -hex 16; }
 # shellcheck disable=SC2016
 root_sql() { docker exec -i "$container" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B --default-character-set=utf8mb4 -e "$1"' sh "$1"; }
-mc() { docker run --rm --network host -v "$work:/work" -e MC_CONFIG_DIR=/work/.mc "$mc_image" "$@"; }
+mkdir "$work/mc"
+mc() { docker run --rm --network host -v "$work/mc:/work" "$mc_image" --config-dir /work/.mc "$@"; }
 
 for tool in docker age age-keygen curl openssl; do command -v "$tool" >/dev/null || { echo "缺少 $tool" >&2; exit 1; }; done
 
 out "## 每日备份与隔离库恢复演练"
 out ""
-out "MySQL 8.4（容器 \`$container\`，源库 \`$source_db\`），对象存储用 MinIO 模拟私有 COS 桶，加密工具 age $(age --version)。"
+out "MySQL 8.4（源库 \`$source_db\`），对象存储用 MinIO 模拟私有 COS 桶，加密工具 age $(age --version)。"
 out ""
 out "| 结果 | 检查项 |"
 out "| --- | --- |"
@@ -56,7 +61,7 @@ docker run -d --name "$minio_name" -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER="$m
     "$minio_image" server /data >/dev/null
 for _ in $(seq 1 30); do curl -sf --max-time 1 http://127.0.0.1:9000/minio/health/live && break; sleep 1; done
 put_key="put$(rand | cut -c1-8)"; put_secret="$(rand)"
-cat > "$work/put-only.json" <<JSON
+cat > "$work/mc/put-only.json" <<JSON
 {"Version":"2012-10-17","Statement":[
  {"Effect":"Allow","Action":["s3:PutObject"],"Resource":["arn:aws:s3:::${bucket}/mysql/*"]},
  {"Effect":"Allow","Action":["s3:GetLifecycleConfiguration"],"Resource":["arn:aws:s3:::${bucket}"]}]}
@@ -75,13 +80,13 @@ chmod 600 "$work"/*.curlrc
 
 # ---- 2. 只读备份账号、age 密钥对、备份配置 ----
 backup_db_pass="$(rand)"
-root_sql "CREATE USER 'sgaa_backup'@'localhost' IDENTIFIED BY '${backup_db_pass}';
-GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES ON \`${source_db}\`.* TO 'sgaa_backup'@'localhost';"
+root_sql "CREATE USER '${backup_user}'@'localhost' IDENTIFIED BY '${backup_db_pass}';
+GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES ON \`${source_db}\`.* TO '${backup_user}'@'localhost';"
 age-keygen -o "$work/backup-identity.txt" 2>/dev/null
 age-keygen -y "$work/backup-identity.txt" > "$work/backup-recipients.txt"
 cat > "$work/backup.env" <<ENV
 SGAA_BACKUP_DB=${source_db}
-SGAA_BACKUP_DB_USER=sgaa_backup
+SGAA_BACKUP_DB_USER=${backup_user}
 SGAA_BACKUP_DB_PASSWORD=${backup_db_pass}
 SGAA_BACKUP_MYSQL_CONTAINER=${container}
 SGAA_BACKUP_AGE_RECIPIENTS=${work}/backup-recipients.txt
@@ -93,14 +98,14 @@ SGAA_BACKUP_COS_PREFIX=mysql/
 SGAA_BACKUP_COS_CREDENTIALS=${work}/backup-cos.curlrc
 SGAA_BACKUP_RETENTION_DAYS=30
 ENV
-pass "只读账号 sgaa_backup（SELECT、SHOW VIEW、TRIGGER、LOCK TABLES）；age 密钥对，服务器侧只放公钥"
+pass "备份账号（SELECT、SHOW VIEW、TRIGGER、LOCK TABLES）；age 密钥对，备份脚本只使用公钥"
 
 # ---- 3. 备份 ----
 t0=$(date +%s)
 if bash "$root/deploy/ops/sgaa-backup.sh" --config "$work/backup.env" run > "$work/backup.log" 2>&1; then
     pass "sgaa-backup.sh run：$(grep -o '备份完成.*' "$work/backup.log" | sed 's/key=[^ ]*\///')"
 else
-    fail "sgaa-backup.sh run 失败"; cat "$work/backup.log" >&2
+    fail "sgaa-backup.sh run 失败"; cat "$work/backup.log" >&2; exit 1
 fi
 t_backup=$(( $(date +%s) - t0 ))
 file="$(ls "$work/backups"/sgaa-*.tar.age 2>/dev/null | head -1)"
@@ -110,7 +115,7 @@ check "对象已写入私有桶（mc stat ${key}）" mc stat "drill/$bucket/$key
 check "匿名访问对象被拒绝（HTTP 403）" bash -c "[[ \$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/$bucket/$key) == 403 ]]"
 # 用服务器上那把“只能上传”的密钥访问，返回 HTTP 状态码
 put_key_status() {  # $1 = 方法，$2 = 对象路径
-    curl -s -o /dev/null -w '%{http_code}' -X "$1" \
+    curl -s -o /dev/null -w '%{http_code}' -X "$1" -H 'Content-Length: 0' \
         --aws-sigv4 "aws:amz:us-east-1:s3" -K "$work/backup-cos.curlrc" "http://127.0.0.1:9000/$bucket/$2"
 }
 check "服务器上的备份密钥不能下载备份（403）" test "$(put_key_status GET "$key")" = 403
