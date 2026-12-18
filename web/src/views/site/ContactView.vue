@@ -50,50 +50,50 @@ onMounted(load)
 
     <template v-else-if="brand">
       <section class="brand-hero">
-        <SectionHeading page :eyebrow="brand.siteName" title="联系我们" />
+        <SectionHeading page title="联系我们" />
         <p class="brand-lead">
           如需修改认证姓名或毕业年份、咨询活动与分会联络，或对账号状态有疑问，欢迎通过以下方式联系秘书处。
         </p>
       </section>
 
-      <div class="contact-grid">
-        <section class="solid-panel" aria-labelledby="contact-sec-title">
-          <p class="eyebrow">秘书处</p>
+      <div
+        v-if="brand.secretaryEmail || brand.wechatQrUrl"
+        class="contact-grid"
+        :class="{ 'contact-grid--single': !brand.secretaryEmail || !brand.wechatQrUrl }"
+      >
+        <section v-if="brand.secretaryEmail" class="solid-panel" aria-labelledby="contact-sec-title">
           <h2 id="contact-sec-title" class="card-title">秘书处邮箱</h2>
-          <template v-if="brand.secretaryEmail">
-            <p class="email-value">
-              <a :href="`mailto:${brand.secretaryEmail}`" class="email-link">{{ brand.secretaryEmail }}</a>
-            </p>
-            <div class="card-actions">
-              <Button size="small" plain @click="copyEmail(brand.secretaryEmail)">复制邮箱</Button>
-            </div>
-          </template>
-          <p v-else class="empty-note">秘书处邮箱待管理员在站点设置中补充。</p>
+          <p class="email-value">
+            <a :href="`mailto:${brand.secretaryEmail}`" class="email-link">{{ brand.secretaryEmail }}</a>
+          </p>
+          <div class="card-actions">
+            <Button size="small" plain @click="copyEmail(brand.secretaryEmail)">复制邮箱</Button>
+          </div>
           <p class="card-tip">{{ brand.reviewEtaText || '一般在 1–2 个工作日内回复处理。' }}</p>
         </section>
 
-        <section class="solid-panel qr-panel" aria-labelledby="contact-qr-title">
-          <p class="eyebrow">官方动态</p>
+        <section v-if="brand.wechatQrUrl" class="solid-panel qr-panel" aria-labelledby="contact-qr-title">
           <h2 id="contact-qr-title" class="card-title">校友会公众号</h2>
-          <template v-if="brand.wechatQrUrl">
-            <img :src="brand.wechatQrUrl" :alt="`${brand.siteName}公众号二维码`" class="qr-img" width="168" height="168" />
-            <p class="card-tip">微信扫码或长按识别，关注公众号获取最新活动与通知。</p>
-          </template>
-          <p v-else class="empty-note">公众号二维码待管理员上传。</p>
+          <img :src="brand.wechatQrUrl" :alt="`${brand.siteName}公众号二维码`" class="qr-img" width="168" height="168" />
+          <p class="card-tip">微信扫码或长按识别，关注公众号获取最新活动与通知。</p>
         </section>
       </div>
 
-      <section class="brand-section" aria-labelledby="contact-chapters-title">
-        <p class="eyebrow">地方联络</p>
+      <section v-if="brand.contact.chapters.length > 0" class="brand-section" aria-labelledby="contact-chapters-title">
         <h2 id="contact-chapters-title" class="section-title">各分会联系人</h2>
-        <ul v-if="brand.contact.chapters.length > 0" class="chapter-grid">
+        <ul class="chapter-grid">
           <li v-for="(item, idx) in brand.contact.chapters" :key="`ch-${idx}`" class="solid-panel chapter-card">
             <h3 class="chapter-card__name">{{ item.name }}</h3>
             <p class="chapter-card__info">{{ item.contact }}</p>
           </li>
         </ul>
-        <p v-else class="empty-note">各分会联系人待秘书处补充。</p>
       </section>
+
+      <div v-if="!brand.secretaryEmail && !brand.wechatQrUrl && brand.contact.chapters.length === 0" class="solid-panel">
+        <EmptyState description="联络方式正在完善中，欢迎前往留言板与我们取得联系。">
+          <Button type="primary" to="/guestbook">去校友留言板</Button>
+        </EmptyState>
+      </div>
 
       <section class="brand-cta" aria-label="相关页面">
         <Button plain to="/about">关于我们</Button>
@@ -227,12 +227,6 @@ onMounted(load)
   overflow-wrap: anywhere;
 }
 
-.empty-note {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
 .brand-cta {
   display: flex;
   flex-wrap: wrap;
@@ -244,6 +238,10 @@ onMounted(load)
   .contact-grid,
   .chapter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .contact-grid--single {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

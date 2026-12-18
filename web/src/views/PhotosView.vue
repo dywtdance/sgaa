@@ -344,15 +344,16 @@ onBeforeUnmount(() => {
 }
 
 .filter-pill--active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
 }
 
 @media (hover: hover) {
   .filter-pill:not(.filter-pill--active):hover {
-    border-color: var(--ink);
-    color: var(--ink);
+    border-color: var(--accent);
+    color: var(--accent);
   }
 }
 

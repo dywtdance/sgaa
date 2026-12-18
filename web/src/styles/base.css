@@ -9,6 +9,16 @@
   --van-danger-color: var(--accent);
   --van-text-color-3: var(--muted);
   --van-border-color: var(--line);
+  --van-background-2: var(--paper);
+  --van-active-color: #f1ece3;
+  --van-skeleton-paragraph-background: var(--line);
+  --van-skeleton-avatar-background: var(--line);
+  --van-cell-background: var(--paper);
+  --van-cell-group-background: var(--paper);
+  --van-cell-right-icon-color: var(--muted);
+  --van-search-left-icon-color: var(--muted);
+  --van-field-clear-icon-color: var(--muted);
+  --van-field-right-icon-color: var(--muted);
   --van-font-size-xs: var(--fs-xs);
   --van-font-size-sm: var(--fs-sm);
   --van-font-size-md: var(--fs-base);
@@ -48,6 +58,7 @@ body {
   margin: 0;
   color: var(--ink);
   font: var(--fs-base)/1.7 var(--sans);
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -58,6 +69,62 @@ button, input, textarea, select {
 body :focus-visible, body [class*="van-"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* 圆角外框内的输入元素不画内层直角轮廓，统一把焦点态交给外层圆角容器（对齐 alumni-site） */
+body .van-field :focus-visible,
+body .van-field [class*="van-"]:focus-visible,
+body .van-search :focus-visible,
+body .van-search [class*="van-"]:focus-visible,
+body .dock__field-wrap :focus-visible,
+body .dock__field-wrap [class*="van-"]:focus-visible,
+body .composer :focus-visible,
+body .composer [class*="van-"]:focus-visible {
+  outline: none;
+}
+
+body .van-field .van-field__button :focus-visible,
+body .van-field .van-field__button [class*="van-"]:focus-visible,
+body .composer > .van-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.van-search__content,
+.dock__field-wrap .van-field,
+.composer .van-field {
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+
+.van-search__content:focus-within,
+.dock__field-wrap:focus-within .van-field,
+.composer .van-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .15);
+}
+
+.van-cell-group--inset {
+  border: 1px solid var(--line);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.van-cell-group--inset .van-cell {
+  transition: background-color .18s, box-shadow .18s;
+}
+
+.van-cell-group--inset .van-cell:focus-within {
+  background-color: #fcf7f4;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.van-cell-group--inset .van-cell:has([readonly]):focus-within {
+  background-color: var(--paper);
+  box-shadow: none;
+}
+
+.van-cell-group--inset:has(.van-field:not(:has([readonly]))):focus-within {
+  border-color: rgba(179, 54, 31, .45);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .1);
 }
 
 .page {
@@ -100,18 +167,19 @@ body :focus-visible, body [class*="van-"]:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: var(--ochre);
   font-size: var(--fs-sm);
   font-weight: 600;
-  letter-spacing: .08em;
+  letter-spacing: .12em;
 }
 
 .eyebrow::before {
   content: "";
-  width: 28px;
+  width: 22px;
   height: 2px;
-  background: currentColor;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .icon-button {
@@ -129,7 +197,11 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 
 .van-button {
   font-weight: 600;
-  transition: background-color .2s, border-color .2s, transform .25s var(--ease-out);
+  transition: background-color .2s, border-color .2s, box-shadow .25s var(--ease-out), transform .25s var(--ease-out);
+}
+
+.van-button--primary:not(:disabled, .van-button--loading, .van-button--plain) {
+  box-shadow: 0 6px 18px -8px rgba(179, 54, 31, .65);
 }
 
 .van-button--disabled {
@@ -147,6 +219,7 @@ body :focus-visible, body [class*="van-"]:focus-visible {
   .van-button--primary:not(:disabled, .van-button--loading, .van-button--plain):hover {
     background-color: var(--accent-d);
     border-color: var(--accent-d);
+    box-shadow: 0 10px 24px -8px rgba(179, 54, 31, .75);
   }
 
   .van-button--default:not(:disabled, .van-button--loading):hover {
@@ -157,6 +230,12 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .van-button:not(:disabled, :active, .van-button--loading):hover {
     transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .van-button:not(:disabled, .van-button--loading):active {
+    transform: translateY(0) scale(.98);
   }
 }
 

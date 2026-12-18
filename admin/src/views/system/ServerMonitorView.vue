@@ -153,7 +153,7 @@ const poolRatio = computed(() => {
       </div>
       <dl class="monitor__list">
         <dt>版本</dt>
-        <dd>{{ proc.version ?? '开发环境' }}<span v-if="proc.jarName" class="muted">（{{ proc.jarName }}）</span></dd>
+        <dd>{{ proc.version ?? '本地运行' }}<span v-if="proc.jarName" class="muted">（{{ proc.jarName }}）</span></dd>
         <dt>发布于</dt><dd>{{ time(proc.deployedAt) }}</dd>
         <dt>启动于</dt><dd>{{ time(proc.startedAt) }}<span class="muted">（已运行 {{ duration(proc.uptime) }}）</span></dd>
         <dt>环境</dt><dd>{{ proc.profiles.join(', ') || 'default' }} · Java {{ proc.javaVersion }} · PID {{ proc.pid }}</dd>

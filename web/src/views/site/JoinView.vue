@@ -43,7 +43,7 @@ onMounted(load)
 
     <template v-else-if="brand">
       <section class="brand-hero">
-        <SectionHeading page :eyebrow="brand.siteName" title="加入我们" />
+        <SectionHeading page title="加入我们" />
         <p class="brand-lead">
           {{ brand.intro || '欢迎历届校友申请认证，参与校友会活动、文章互动与社区交流。' }}
         </p>
@@ -53,34 +53,28 @@ onMounted(load)
         </p>
       </section>
 
-      <section class="brand-section" aria-labelledby="join-cond-title">
-        <p class="eyebrow">身份要求</p>
+      <section v-if="brand.join.conditions.length > 0" class="brand-section" aria-labelledby="join-cond-title">
         <h2 id="join-cond-title" class="section-title">认证条件</h2>
-        <ul v-if="brand.join.conditions.length > 0" class="plain-list solid-panel">
+        <ul class="plain-list solid-panel">
           <li v-for="(item, idx) in brand.join.conditions" :key="`cond-${idx}`">{{ item }}</li>
         </ul>
-        <p v-else class="empty-note">认证条件待秘书处补充。</p>
       </section>
 
-      <section class="brand-section" aria-labelledby="join-steps-title">
-        <p class="eyebrow">认证指引</p>
+      <section v-if="brand.join.steps.length > 0" class="brand-section" aria-labelledby="join-steps-title">
         <h2 id="join-steps-title" class="section-title">申请流程</h2>
-        <ol v-if="brand.join.steps.length > 0" class="step-grid">
+        <ol class="step-grid">
           <li v-for="(step, idx) in brand.join.steps" :key="`step-${idx}`" class="solid-panel step-card">
             <span class="step-card__num">{{ String(idx + 1).padStart(2, '0') }}</span>
             <p class="step-card__text">{{ step }}</p>
           </li>
         </ol>
-        <p v-else class="empty-note">申请流程步骤待秘书处补充。</p>
       </section>
 
-      <section class="brand-section" aria-labelledby="join-benefits-title">
-        <p class="eyebrow">社区服务</p>
+      <section v-if="brand.join.benefits.length > 0" class="brand-section" aria-labelledby="join-benefits-title">
         <h2 id="join-benefits-title" class="section-title">会员权益</h2>
-        <ul v-if="brand.join.benefits.length > 0" class="plain-list solid-panel">
+        <ul class="plain-list solid-panel">
           <li v-for="(item, idx) in brand.join.benefits" :key="`ben-${idx}`">{{ item }}</li>
         </ul>
-        <p v-else class="empty-note">会员权益说明待秘书处补充。</p>
       </section>
 
       <section class="solid-panel join-cta" aria-label="校友认证入口">
@@ -224,12 +218,6 @@ onMounted(load)
   font-size: var(--fs-base);
   line-height: 1.7;
   color: var(--ink2);
-}
-
-.empty-note {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
 }
 
 .join-cta {

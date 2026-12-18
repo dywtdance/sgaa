@@ -242,6 +242,9 @@ footer { position: fixed; z-index: 9; inset: auto 0 0; background: var(--paper);
 form, label { display: grid; gap: 6px; }
 form { gap: 12px; }
 input, textarea { width: 100%; padding: 8px 12px; min-height: 44px; border: 1px solid var(--line2);
-  border-radius: var(--r-md); background: var(--paper); font-size: 16px; color: var(--ink); }
+  border-radius: var(--r-md); background: var(--paper); font-size: 16px; color: var(--ink);
+  transition: border-color .2s, box-shadow .2s; }
+input:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .15); }
 [role="alert"] { color: var(--accent); margin: 0; }
 </style>

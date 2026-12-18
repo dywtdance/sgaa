@@ -510,9 +510,9 @@ onBeforeUnmount(() => {
 }
 
 .pill--active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -527,7 +527,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--sh1);
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.28s var(--ease-out), transform 0.28s var(--ease-out);
 }
 
 .post--replying {
@@ -721,7 +721,7 @@ onBeforeUnmount(() => {
   padding: 0 10px;
   border: 1px solid var(--line2);
   border-radius: var(--radius-pill);
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink2);
   font-size: var(--fs-xs);
   white-space: nowrap;
@@ -736,9 +736,9 @@ onBeforeUnmount(() => {
 }
 
 .dock__tag--active {
-  background: var(--accent-soft);
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -811,9 +811,15 @@ onBeforeUnmount(() => {
 }
 
 @media (hover: hover) {
-  .pill:not(.pill--active):hover {
+  .pill:not(.pill--active):hover,
+  .dock__tag:not(.dock__tag--active):hover {
     border-color: var(--accent);
     color: var(--accent);
+  }
+
+  .post:hover {
+    border-color: var(--line2);
+    box-shadow: 0 8px 24px -12px rgba(70, 45, 25, 0.18);
   }
 
   .reply-trigger:hover {
@@ -823,6 +829,12 @@ onBeforeUnmount(() => {
   .more-replies:hover,
   .dock__cancel:hover {
     color: var(--accent-d);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .post:hover {
+    transform: translateY(-2px);
   }
 }
 

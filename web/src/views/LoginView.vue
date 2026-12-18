@@ -77,7 +77,7 @@ async function submit() {
       <RouterLink to="/apply">申请校友认证</RouterLink>
     </div>
     <p class="auth-page__hint auth-page__hint--muted">
-      未验证邮箱或无法收到验证码时，请联系秘书处重置；微信扫码找回即将开放。
+      未验证邮箱或无法收到验证码时，请联系秘书处重置。
     </p>
     <SliderCaptcha ref="captchaRef" />
   </div>

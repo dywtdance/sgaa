@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { createTerrain } from './terrain'
+import { createTerrain, type TerrainRipple } from './terrain'
 
 const canvas = ref<HTMLCanvasElement>()
 let stop: (() => void) | undefined
+
+function lerpK(base: number, dt: number): number {
+  return 1 - Math.pow(1 - base, dt * 60)
+}
 
 onMounted(() => {
   const el = canvas.value!
@@ -13,24 +17,73 @@ onMounted(() => {
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const mobile = matchMedia('(max-width: 759px), (pointer: coarse)')
+  const coarse = matchMedia('(pointer: coarse)')
   const controller = new AbortController()
   const options = { passive: true, signal: controller.signal }
+
   let draw: ReturnType<typeof createTerrain>
-  let pointer: { x: number; y: number; time: number } | undefined
-  let ripple: typeof pointer
   let visible = true
   let frame = 0
   let previous = 0
   let active = performance.now()
   let time = 0
 
+  // 对照 alumni-site：指针坐标与推力平滑缓动、停止移动后 2.5s 自然渐隐、最多 3 个指数衰减涟漪
+  const ptr = { x: -9999, y: -9999, tx: -9999, ty: -9999, s: 0, ts: 0, seen: -1e9 }
+  const ripples: TerrainRipple[] = []
+  let scrollY = Math.max(0, window.scrollY)
+  let densityScale = 1
+
   function tick(now: number) {
     const idle = now - active
-    const fps = idle > 15000 ? 15 : idle > 2000 ? 24 : mobile.matches ? 30 : 60
-    if (now - previous >= 1000 / fps - .5) {
-      time += Math.min(now - previous, 100) / 1000
+    const interacting = ptr.s > 0.004 || ripples.length > 0 || Math.abs(Math.max(0, window.scrollY) - scrollY) > 0.4
+    const fps = interacting
+      ? (mobile.matches ? 30 : 60)
+      : idle > 15000
+        ? 15
+        : idle > 2000
+          ? 24
+          : mobile.matches
+            ? 30
+            : 60
+
+    if (now - previous >= 1000 / fps - 0.5) {
+      const dt = previous ? Math.min(0.05, (now - previous) / 1000) : 1 / 60
       previous = now
-      draw(time, Math.max(0, window.scrollY), pointer, ripple)
+      time += dt
+
+      const targetY = Math.max(0, window.scrollY)
+      scrollY += (targetY - scrollY) * lerpK(0.14, dt)
+      if (Math.abs(targetY - scrollY) < 0.4) scrollY = targetY
+
+      const docH = Math.max(1, document.documentElement.scrollHeight - el.clientHeight)
+      const targetDensity = 1 + 0.22 * Math.min(1, targetY / docH)
+      densityScale += (targetDensity - densityScale) * lerpK(0.05, dt)
+      if (Math.abs(targetDensity - densityScale) < 0.001) densityScale = targetDensity
+
+      ptr.ts = now - ptr.seen < 2500 ? 1 : 0
+      ptr.s += (ptr.ts - ptr.s) * lerpK(0.06, dt)
+      if (Math.abs(ptr.ts - ptr.s) <= 0.004) ptr.s = ptr.ts
+
+      const kp = lerpK(0.12, dt)
+      ptr.x += (ptr.tx - ptr.x) * kp
+      ptr.y += (ptr.ty - ptr.y) * kp
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const q = ripples[i]!
+        q.a += dt
+        q.e = Math.exp(-q.a * 1.1)
+        if (q.a > 3.2) ripples.splice(i, 1)
+      }
+
+      draw(
+        time,
+        scrollY,
+        densityScale,
+        { x: ptr.x, y: ptr.y, strength: ptr.s },
+        ripples,
+        !coarse.matches,
+      )
     }
     frame = requestAnimationFrame(tick)
   }
@@ -39,7 +92,9 @@ onMounted(() => {
     cancelAnimationFrame(frame)
     if (!visible || document.hidden) return
     if (reduced.matches) {
-      draw(0, 0)
+      ptr.s = 0
+      ripples.length = 0
+      draw(0, Math.max(0, window.scrollY), 1)
       return
     }
     previous = performance.now()
@@ -51,27 +106,52 @@ onMounted(() => {
     resume()
   }
 
-  function interact(event: Event) {
+  function onPointer(x: number, y: number) {
+    if (reduced.matches) return
+    const now = performance.now()
+    active = now
+    ptr.tx = x
+    ptr.ty = y
+    if (ptr.s < 0.01) {
+      ptr.x = x
+      ptr.y = y
+    }
+    ptr.seen = now
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    onPointer(event.clientX, event.clientY)
+  }
+
+  function onTouchMove(event: TouchEvent) {
+    const touch = event.touches[0]
+    if (touch) onPointer(touch.clientX, touch.clientY)
+  }
+
+  function onPointerDown(event: PointerEvent) {
     if (reduced.matches) return
     active = performance.now()
-    if (event instanceof MouseEvent) {
-      const point = { x: event.clientX, y: event.clientY, time }
-      if (event.type === 'click') ripple = point
-      else pointer = point
-    }
+    while (ripples.length >= 3) ripples.shift()
+    ripples.push({ x: event.clientX, y: event.clientY, a: 0, e: 1 })
+  }
+
+  function onScroll() {
+    if (reduced.matches) return
+    active = performance.now()
   }
 
   const observer = new IntersectionObserver(([entry]) => {
-    if (visible !== entry.isIntersecting) {
+    if (entry && visible !== entry.isIntersecting) {
       visible = entry.isIntersecting
       resume()
     }
   })
   observer.observe(el)
   window.addEventListener('resize', resize, options)
-  window.addEventListener('pointermove', interact, options)
-  window.addEventListener('click', interact, options)
-  window.addEventListener('scroll', interact, options)
+  window.addEventListener('pointermove', onPointerMove, options)
+  window.addEventListener('touchmove', onTouchMove, options)
+  window.addEventListener('pointerdown', onPointerDown, options)
+  window.addEventListener('scroll', onScroll, options)
   document.addEventListener('visibilitychange', resume, options)
   reduced.addEventListener('change', resume, options)
   resize()

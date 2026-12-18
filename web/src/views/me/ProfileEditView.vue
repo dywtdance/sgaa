@@ -90,12 +90,12 @@ onMounted(load)
 
     <template v-else-if="profile">
       <div class="auth-page__notice profile-readonly-tip" role="note">
-        姓名与毕业年份为校友认证只读信息，如需修改请联系秘书处<template v-if="secretaryEmail">（{{ secretaryEmail }}）</template>，也可前往
+        姓名与毕业年份为校友认证信息，不可自行修改。如需更正请联系秘书处<template v-if="secretaryEmail">（{{ secretaryEmail }}）</template>，也可前往
         <RouterLink to="/contact" class="inline-link">联系我们</RouterLink>
         。
       </div>
 
-      <CellGroup inset title="认证信息（只读）">
+      <CellGroup inset title="认证信息（不可自行修改）">
         <Field label="姓名" :model-value="profile.realName" readonly />
         <Field label="毕业年份" :model-value="`${profile.gradYear} 届`" readonly />
         <Field label="认证邮箱" :model-value="profile.email || '未绑定'" readonly />

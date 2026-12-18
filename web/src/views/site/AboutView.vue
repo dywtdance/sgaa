@@ -41,44 +41,39 @@ onMounted(load)
 
     <template v-else-if="brand">
       <section class="brand-hero">
-        <SectionHeading page :eyebrow="brand.siteName" :title="brand.slogan || '关于我们'" />
-        <p class="brand-lead">
-          {{ brand.intro || '校友会简介待秘书处在站点设置中补充。' }}
+        <SectionHeading page :title="brand.slogan || '关于我们'" />
+        <p v-if="brand.intro" class="brand-lead">
+          {{ brand.intro }}
         </p>
       </section>
 
-      <section class="brand-section" aria-labelledby="about-mission-title">
-        <p class="eyebrow">使命与宗旨</p>
+      <section v-if="brand.about.mission" class="brand-section" aria-labelledby="about-mission-title">
         <h2 id="about-mission-title" class="section-title">校友会使命</h2>
         <div class="solid-panel">
           <p class="panel-text">
-            {{ brand.about.mission || '校友会使命内容待秘书处补充。' }}
+            {{ brand.about.mission }}
           </p>
         </div>
       </section>
 
-      <section class="brand-section" aria-labelledby="about-org-title">
-        <p class="eyebrow">组织运行</p>
+      <section v-if="brand.about.orgStructure.length > 0" class="brand-section" aria-labelledby="about-org-title">
         <h2 id="about-org-title" class="section-title">组织架构</h2>
-        <ul v-if="brand.about.orgStructure.length > 0" class="org-grid">
+        <ul class="org-grid">
           <li v-for="(item, idx) in brand.about.orgStructure" :key="`org-${idx}`" class="solid-panel org-card">
             <h3 class="org-card__name">{{ item.name }}</h3>
-            <p class="org-card__desc">{{ item.desc || '职责说明待补充。' }}</p>
+            <p v-if="item.desc" class="org-card__desc">{{ item.desc }}</p>
           </li>
         </ul>
-        <p v-else class="empty-note">组织架构信息待秘书处补充。</p>
       </section>
 
-      <section class="brand-section" aria-labelledby="about-milestones-title">
-        <p class="eyebrow">发展足迹</p>
+      <section v-if="brand.about.milestones.length > 0" class="brand-section" aria-labelledby="about-milestones-title">
         <h2 id="about-milestones-title" class="section-title">大事记</h2>
-        <ol v-if="brand.about.milestones.length > 0" class="timeline">
+        <ol class="timeline">
           <li v-for="(item, idx) in brand.about.milestones" :key="`ms-${idx}`" class="timeline__item">
             <span class="timeline__year">{{ item.year }}</span>
             <p class="timeline__text">{{ item.text }}</p>
           </li>
         </ol>
-        <p v-else class="empty-note">大事记记录待秘书处补充。</p>
       </section>
 
       <section class="brand-cta" aria-label="延伸入口">
@@ -192,12 +187,6 @@ onMounted(load)
   font-size: var(--fs-base);
   line-height: 1.7;
   color: var(--ink2);
-}
-
-.empty-note {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
 }
 
 .brand-cta {

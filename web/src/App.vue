@@ -18,6 +18,10 @@ const theme = {
   textColor: 'var(--ink)',
   textColor2: 'var(--muted)',
   background: 'var(--bg)',
+  background2: 'var(--paper)',
+  activeColor: '#f1ece3',
+  skeletonParagraphBackground: 'var(--line)',
+  skeletonAvatarBackground: 'var(--line)',
 }
 const wechat = /MicroMessenger/i.test(navigator.userAgent)
 const showTabbar = computed(() => route.meta.tabbar === true)

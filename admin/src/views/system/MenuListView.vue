@@ -8,9 +8,15 @@ import { menuApi, type MenuItem, type Status } from '@/api/system'
 import { menuIcon, menuIcons } from '@/components/menuIcons'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
+import { permissionLabels } from '@/utils/labels'
 
 const auth = useAuthStore()
 const canEdit = computed(() => auth.can('menu:edit'))
+
+function formatPermissions(codes: string[]): string {
+  const names = codes.map((code) => permissionLabels[code]).filter((v): v is string => Boolean(v))
+  return names.length ? names.join('、') : '—'
+}
 
 const rows = ref<MenuItem[]>([])
 const loading = ref(false)
@@ -91,7 +97,7 @@ onMounted(load)
   <div class="page-head">
     <h1 class="page-title">菜单管理</h1>
   </div>
-  <p class="muted menu-hint">新增页面需要开发上线；这里调整名称、分组、排序和显示。停用的菜单对所有账号隐藏。</p>
+  <p class="muted menu-hint">可调整菜单名称、分组、排序和侧边栏显示；停用的菜单对所有账号隐藏。</p>
 
   <div class="panel">
     <el-table v-loading="loading" :data="rows" row-key="id" default-expand-all empty-text="没有菜单">
@@ -103,9 +109,6 @@ onMounted(load)
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="路由" min-width="140">
-        <template #default="{ row }"><span class="muted">{{ row.routeName ?? '目录' }}</span></template>
-      </el-table-column>
       <el-table-column label="排序" prop="sort" width="70" />
       <el-table-column label="侧边栏" width="90">
         <template #default="{ row }">{{ row.visible ? '显示' : '隐藏' }}</template>
@@ -113,9 +116,9 @@ onMounted(load)
       <el-table-column label="状态" width="100">
         <template #default="{ row }"><StatusTag :status="row.status" /></template>
       </el-table-column>
-      <el-table-column label="包含的权限" min-width="220">
+      <el-table-column label="包含的权限" min-width="260">
         <template #default="{ row }">
-          <span class="muted perm-codes">{{ row.permissions.join('、') }}</span>
+          <span class="muted perm-codes">{{ row.type === 'dir' ? '—' : formatPermissions(row.permissions) }}</span>
         </template>
       </el-table-column>
       <el-table-column v-if="canEdit" label="操作" width="80">

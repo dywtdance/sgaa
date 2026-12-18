@@ -3,9 +3,10 @@
 // 临时密码状态下也能进入本页：微信内免密登录的会员要在这里看到管理员重置的临时密码，再去改密。
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button, Empty, List, Skeleton, showToast } from 'vant'
+import { Button, List, Skeleton, showToast } from 'vant'
 import { errorMessage } from '@/api/http'
 import { notificationApi, type NotificationItem } from '@/api/notifications'
+import EmptyState from '@/components/EmptyState.vue'
 import TopBar from '@/components/TopBar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
@@ -110,7 +111,7 @@ onMounted(() => {
       </li>
     </ul>
   </List>
-  <Empty v-if="!firstLoad && finished && items.length === 0" description="还没有通知" />
+  <EmptyState v-if="!firstLoad && finished && items.length === 0" description="还没有通知" />
 </template>
 
 <style scoped>

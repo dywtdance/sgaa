@@ -568,7 +568,7 @@ onMounted(load)
           <el-form-item label="分会联系人">
             <div class="list-editor">
               <div v-for="(item, idx) in contact.chapters" :key="`ch-${idx}`" class="list-row">
-                <el-input v-model="item.name" maxlength="40" placeholder="分会名称（如：华东示例分会）" class="list-row__short" />
+                <el-input v-model="item.name" maxlength="40" placeholder="分会名称（如：华东分会）" class="list-row__short" />
                 <el-input v-model="item.contact" maxlength="120" placeholder="联系人与邮箱/微信号" class="list-row__long" />
                 <div v-if="canEditSite" class="list-row__ops">
                   <el-button size="small" :disabled="idx === 0" @click="moveItem(contact.chapters, idx, -1)">上移</el-button>

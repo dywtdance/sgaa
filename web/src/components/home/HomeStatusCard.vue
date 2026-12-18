@@ -113,7 +113,10 @@ defineProps<{
 
 <style scoped>
 .status-hero {
-  max-width: 700px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 28px 24px;
 }
 

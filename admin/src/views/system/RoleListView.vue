@@ -40,12 +40,15 @@ const saving = ref(false)
 const readOnly = computed(() => builtin.value || !canEdit.value)
 
 const formRules: FormRules = {
-  code: [
-    { required: true, message: '请填写角色编码', trigger: 'blur' },
-    { pattern: /^[a-z][a-z0-9_]{1,31}$/, message: '小写字母开头，2–32 位小写字母、数字或下划线', trigger: 'blur' },
-  ],
   name: [{ required: true, message: '请填写角色名称', trigger: 'blur' }, { max: 32, message: '最多 32 个字', trigger: 'blur' }],
   remark: [{ max: 255, message: '最多 255 个字', trigger: 'blur' }],
+}
+
+/** 自动生成满足后端规则（^[a-z][a-z0-9_]{1,31}$）的唯一角色编码，避免向运营人员暴露内部英文标识。 */
+function generateRoleCode(): string {
+  const ts = Date.now().toString(36).replace(/[^a-z0-9]/g, '')
+  const rand = Math.random().toString(36).slice(2, 6).replace(/[^a-z0-9]/g, '0')
+  return `role_${ts}_${rand}`.slice(0, 32)
 }
 
 /** 一级目录分组；第一级就是页面的放进“其他” */
@@ -150,7 +153,7 @@ async function save() {
   if (!(await formRef.value.validate().catch(() => false))) return
   saving.value = true
   const body = {
-    code: editingId.value === null ? form.code.trim() : undefined,
+    code: editingId.value === null ? generateRoleCode() : undefined,
     name: form.name.trim(),
     remark: form.remark.trim() || null,
     sort: form.sort,
@@ -207,8 +210,7 @@ onMounted(load)
           <span v-if="row.builtin" class="muted">（内置）</span>
         </template>
       </el-table-column>
-      <el-table-column label="编码" prop="code" min-width="140" />
-      <el-table-column label="说明" min-width="200">
+      <el-table-column label="说明" min-width="220">
         <template #default="{ row }">
           <span :class="{ muted: !row.remark }">{{ row.remark || '—' }}</span>
         </template>
@@ -233,10 +235,7 @@ onMounted(load)
     <el-form ref="formRef" :model="form" :rules="formRules" label-position="top" :disabled="!canEdit">
       <div class="role-form-grid">
         <el-form-item label="角色名称" prop="name">
-          <el-input v-model="form.name" maxlength="32" />
-        </el-form-item>
-        <el-form-item label="角色编码" prop="code">
-          <el-input v-model="form.code" :disabled="editingId !== null" maxlength="32" placeholder="如 content_editor" />
+          <el-input v-model="form.name" maxlength="32" placeholder="如：内容编辑" />
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sort" :min="0" :max="9999" controls-position="right" />
@@ -272,7 +271,14 @@ onMounted(load)
           {{ page.name }}<span v-if="!page.enabled" class="muted">（已停用）</span>
         </el-checkbox>
         <div class="perm-page__ops">
-          <el-tooltip v-for="p in page.permissions" :key="p.id" :content="p.remark ?? p.code" placement="top" :show-after="400">
+          <el-tooltip
+            v-for="p in page.permissions"
+            :key="p.id"
+            :content="p.remark ?? ''"
+            :disabled="!p.remark"
+            placement="top"
+            :show-after="400"
+          >
             <el-checkbox
               :model-value="checkedPermissions.has(p.id)"
               :disabled="readOnly"
