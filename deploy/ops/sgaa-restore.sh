@@ -73,7 +73,8 @@ mysql_admin() {
         mysql --user=root "$@"
     fi
 }
-sql() { mysql_admin --default-character-set=utf8mb4 -N -B "$@"; }
+# -e 查询不能把循环正在读取的 counts.tsv 送进 docker exec -i。只有导入 SQL 时需要 stdin。
+sql() { mysql_admin --default-character-set=utf8mb4 -N -B "$@" </dev/null; }
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -119,6 +120,7 @@ t_imp=$(date +%s)
 
 # 4. 逐表核对行数
 mismatch=0
+checked=0
 printf '%-36s %10s %10s  %s\n' "表" "备份时" "恢复后" "结果"
 while IFS=$'\t' read -r table expected; do
     [[ "$table" =~ ^[A-Za-z0-9_]+$ ]] || die "counts.tsv 里有意外的表名"
@@ -130,9 +132,11 @@ while IFS=$'\t' read -r table expected; do
         mismatch=$((mismatch + 1))
     fi
     printf '%-36s %10s %10s  %s\n' "$table" "$expected" "$actual" "$result"
+    checked=$((checked + 1))
 done < "$work/counts.tsv"
 restored_tables="$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${target}' AND table_type = 'BASE TABLE'")"
 expected_tables=$(wc -l < "$work/counts.tsv")
+[[ "$checked" -gt 0 && "$checked" == "$expected_tables" ]] || die "核对不完整：应查 ${expected_tables} 张表，实查 ${checked} 张"
 [[ "$restored_tables" == "$expected_tables" ]] || { log "表数量不一致：备份 ${expected_tables}，恢复后 ${restored_tables}"; mismatch=$((mismatch + 1)); }
 
 if $drop_after; then

@@ -42,11 +42,11 @@ fail() { out "| ❌ | $* |"; failures=$((failures + 1)); }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi; }
 rand() { openssl rand -hex 16; }
 # shellcheck disable=SC2016
-root_sql() { docker exec -i "$container" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B --default-character-set=utf8mb4 -e "$1"' sh "$1"; }
+root_sql() { docker exec "$container" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B --default-character-set=utf8mb4 -e "$1"' sh "$1"; }
 mkdir "$work/mc"
-mc() { docker run --rm --network host -v "$work/mc:/work" "$mc_image" --config-dir /work/.mc "$@"; }
+mc() { docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/work -v "$work/mc:/work" "$mc_image" --config-dir /work/.mc "$@"; }
 
-for tool in docker age age-keygen curl openssl; do command -v "$tool" >/dev/null || { echo "缺少 $tool" >&2; exit 1; }; done
+for tool in docker age age-keygen curl openssl python3; do command -v "$tool" >/dev/null || { echo "缺少 $tool" >&2; exit 1; }; done
 
 out "## 每日备份与隔离库恢复演练"
 out ""
@@ -131,6 +131,17 @@ mc ilm rule rm --all --force "drill/$bucket" >/dev/null
 check "生命周期规则被删掉时 check-retention 报错" bash -c "! bash '$root/deploy/ops/sgaa-backup.sh' --config '$work/backup.env' check-retention"
 mc ilm rule add --expire-days 30 --prefix "mysql/" "drill/$bucket" >/dev/null
 
+# 用独立响应验证容易误判的 XML，真实签名和生命周期读写由上面的 MinIO 检查覆盖。
+reject_rule() (
+    export fixture="<LifecycleConfiguration><Rule><Filter><Prefix>mysql/</Prefix></Filter>$1</Rule></LifecycleConfiguration>"
+    curl() { printf '%s' "$fixture"; }
+    export -f curl
+    ! bash "$root/deploy/ops/sgaa-backup.sh" --config "$work/backup.env" check-retention
+)
+check "拒绝已停用的 30 天过期规则" reject_rule '<Status>Disabled</Status><Expiration><Days>30</Days></Expiration>'
+check "拒绝只有 30 天存储类型转换的规则" reject_rule '<Status>Enabled</Status><Transition><Days>30</Days></Transition>'
+check "拒绝 90 天过期规则" reject_rule '<Status>Enabled</Status><Expiration><Days>90</Days></Expiration>'
+
 # ---- 4. 恢复到隔离库 ----
 check "恢复脚本拒绝写入源库 ${source_db}" bash -c "! bash '$root/deploy/ops/sgaa-restore.sh' --config '$work/backup.env' --identity '$work/backup-identity.txt' --file '$file' --target-db '$source_db'"
 check "恢复脚本拒绝不带 restore/drill 的库名" bash -c "! bash '$root/deploy/ops/sgaa-restore.sh' --config '$work/backup.env' --identity '$work/backup-identity.txt' --file '$file' --target-db sgaa_test"
@@ -157,7 +168,9 @@ while IFS= read -r t; do
     [[ "$a" == "$b" ]] || diff_count=$((diff_count + 1))
     rows_md+="| \`$t\` | $a | $b | $([[ "$a" == "$b" ]] && echo 一致 || echo 不一致) |"$'\n'
 done <<< "$tables"
-check "与源库现值逐表核对：${table_total} 张表、${row_total} 行，不一致 ${diff_count} 张" test "$diff_count" -eq 0
+expected_total="$(wc -l <<< "$tables")"
+check "与源库现值逐表核对：${table_total} 张表、${row_total} 行，不一致 ${diff_count} 张" \
+    test "$((table_total == expected_total && diff_count == 0))" -eq 1
 demo_rows="$(root_sql "SELECT COUNT(*) FROM \`${target_db}\`.article WHERE title LIKE '【演示】%'")"
 check "抽查内容：隔离库里能查到演示文章（${demo_rows} 篇，中文标题未乱码）" test "$demo_rows" -ge 1
 root_sql "DROP DATABASE \`${target_db}\`"
