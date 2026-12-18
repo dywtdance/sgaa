@@ -67,9 +67,11 @@ async function logout() {
     <div v-if="!auth.me" class="me__guest-actions">
       <Button block type="primary" to="/apply">申请校友认证</Button>
       <Button block plain to="/login">已有账号，去登录</Button>
+      <Button block plain to="/guestbook">校友留言板</Button>
     </div>
 
     <CellGroup v-else inset class="me__entries">
+      <Cell title="校友留言板" is-link to="/guestbook" />
       <Cell title="我的通知" is-link to="/me/notifications" :value="unreadText" />
       <Cell title="修改密码" is-link to="/me/password" />
       <Cell title="退出登录" is-link @click="logout" />

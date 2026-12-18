@@ -97,6 +97,7 @@
 | `docs/database.md` 第 1、7 节；`deploy/README.md` 第 1、8、9 节 | 修改 | 测试（演示）环境与正式环境按腾讯云账号完全隔离；图片最终使用独立 COS 桶，过渡期见 `docs/spec/PHASE1_REQUIREMENTS.md` 4.4 节 | 已完成 |
 | `server/` wechat（配置、回调、access_token、推送处理）、common.crypto、config（CryptoConfig、SecurityConfig）、`db/migration/V4`、`application-*.yml`；`admin/src` 微信配置页；`README.md`、`deploy/` 环境变量；`docs/database.md` 第 2、4.7、6、7 节 | 新建 / 修改 | M1-5 第一批：微信参数加密存库与后台配置页、回调接口、access_token 缓存、关注 / 取关处理 | 已完成（`mvn test` 待用户在本机跑） |
 | `server/` article、interaction（文章评论）、moderation（敏感词校验）、member.rule（互动资格）、auth / member.security（拒绝码）、config.SecurityConfig（`MEMBER_PUBLIC`）、common.GlobalExceptionHandler、site.service（公众号二维码）；`web/src` 文章列表与详情、分享与认证面板、路由两行；`admin/src` 文章编辑发布、富文本编辑器（Tiptap）、路由 `ArticleList` 一行、操作日志动作名；`docs/plan/05-articles.md`、`docs/database.md` 4.4、4.5 与第 7 节 | 新建 / 修改 | 第 05 步 · 文章（feat/articles） | 已完成 |
+| `server/` interaction（留言板与回复）、moderation（复核队列、下架/恢复与敏感词增删改查）、config.SecurityConfig（`MEMBER_PUBLIC`）；`web/src` 留言板、路由与入口；`admin/src` 留言与评论管理页、路由 `ModerationCenter` 与操作日志标签；`docs/plan/09-moderation.md`、`docs/database.md` 4.5 | 新建 / 修改 | 第 09 步 · 留言板与评论治理（feat/moderation） | 已完成 |
 
 ### 0.5 写文档的约定
 

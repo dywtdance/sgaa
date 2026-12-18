@@ -21,7 +21,12 @@ export const pageRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/site/CategoryListView.vue'),
     meta: { title: '分类管理', menu: true },
   },
-  { path: 'moderation', name: 'ModerationCenter', component: placeholder, meta: { title: '留言与评论管理', menu: true } },
+  {
+    path: 'moderation',
+    name: 'ModerationCenter',
+    component: () => import('@/views/moderation/ModerationCenterView.vue'),
+    meta: { title: '留言与评论管理', menu: true },
+  },
   { path: 'notices', name: 'NoticeList', component: placeholder, meta: { title: '系统与审核通知', menu: true } },
   {
     path: 'settings',

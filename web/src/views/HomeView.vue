@@ -12,12 +12,16 @@ const auth = useAuthStore()
       <h1>北江由此出发，<br />你也是。<em>欢迎回家。</em></h1>
       <p class="lead">浈江与武江在韶关汇成北江。<br />一届届校友从丹霞山下走向各地。</p>
       <div class="actions">
-        <Button v-if="auth.loggedIn" type="primary" to="/me">我的主页</Button>
+        <template v-if="auth.loggedIn">
+          <Button type="primary" to="/me">我的主页</Button>
+          <Button to="/guestbook">校友留言板</Button>
+        </template>
         <template v-else>
           <Button type="primary" to="/apply">
             申请校友认证 <Icon name="arrow" aria-hidden="true" />
           </Button>
           <Button to="/login">账号登录</Button>
+          <Button to="/guestbook">校友留言板</Button>
         </template>
       </div>
     </div>

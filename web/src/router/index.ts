@@ -29,6 +29,7 @@ const router = createRouter({
     { path: '/articles', name: 'articles', component: () => import('@/views/articles/ArticleListView.vue'), meta: { title: '文章', tabbar: true } },
     { path: '/articles/:id(\\d+)', name: 'article-detail', component: () => import('@/views/articles/ArticleDetailView.vue'), meta: { title: '文章' } },
     { path: '/events', name: 'events', component: placeholder, meta: { title: '活动', tabbar: true } },
+    { path: '/guestbook', name: 'guestbook', component: () => import('@/views/GuestbookView.vue'), meta: { title: '留言板' } },
     { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { title: '我的', tabbar: true } },
     { path: '/me/password', name: 'change-password', component: () => import('@/views/ChangePasswordView.vue'), meta: { title: '修改密码', auth: true } },
     { path: '/me/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { title: '我的通知', auth: true } },
