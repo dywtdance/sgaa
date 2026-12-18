@@ -16,12 +16,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 domain=sgaa.test
 nginx_image="${NGINX_IMAGE:-nginx:1.26}"
-pebble_image="${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:latest}"
+pebble_image="${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef}"
 acme_ref="${ACME_SH_REF:-3.1.1}"
 report="${DRILL_REPORT:-$PWD/drill-https.md}"
 work="$(mktemp -d)"
-nginx_name=sgaa-drill-nginx
-pebble_name=sgaa-drill-pebble
+nginx_name=sgaa-drill-nginx-$$
+pebble_name=sgaa-drill-pebble-$$
 failures=0
 t_start=$(date +%s)
 
@@ -124,8 +124,18 @@ bash "$root/deploy/nginx/render-https-conf.sh" "$domain" "$work/conf/https.conf"
 check "B1 render-https-conf.sh 渲染模板（不留 __SGAA_DOMAIN__）" bash -c "! grep -q __SGAA_DOMAIN__ '$work/conf/https.conf' && grep -q 'server_name $domain;' '$work/conf/https.conf'"
 check "B2 render-https-conf.sh 拒绝非法域名" bash -c "! bash '$root/deploy/nginx/render-https-conf.sh' 'evil.cn; include /etc/passwd' - "
 
-docker run -d --name "$pebble_name" --network host -e PEBBLE_VA_ALWAYS_VALID=1 -e PEBBLE_WFE_NONCEREJECT=0 \
-    "$pebble_image" >/dev/null
+# 只提供 90 天的测试证书，避免随机选中 6 天证书而触发 14 天到期告警。让 CA 直接验证 Nginx 的 HTTP-01 路径。
+cat > "$work/pebble.json" <<'JSON'
+{"pebble":{
+  "listenAddress":"127.0.0.1:14000",
+  "certificate":"test/certs/localhost/cert.pem", "privateKey":"test/certs/localhost/key.pem",
+  "httpPort":80, "tlsPort":443,
+  "profiles":{"default":{"description":"SGAA drill","validityPeriod":7776000}}
+}}
+JSON
+docker run -d --name "$pebble_name" --network host --add-host "$domain:127.0.0.1" \
+    -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_WFE_NONCEREJECT=0 -v "$work/pebble.json:/pebble.json:ro" \
+    "$pebble_image" -config /pebble.json >/dev/null
 for _ in $(seq 1 30); do curl -sk --max-time 1 https://127.0.0.1:14000/dir >/dev/null && break; sleep 1; done
 git clone -q --depth 1 --branch "$acme_ref" https://github.com/acmesh-official/acme.sh.git "$work/acme.sh-src"
 (cd "$work/acme.sh-src" && ./acme.sh --install --nocron --home "$work/acme-home" --accountemail drill@sgaa.test >/dev/null)
@@ -159,7 +169,10 @@ if ACME_SH="$work/acme-home/acme.sh" ACME_SERVER="https://127.0.0.1:14000/dir" A
     bash "$root/deploy/nginx/acme-issue.sh" "$domain" drill@sgaa.test > "$work/issue.log" 2>&1; then
     out "| ✅ | B3 acme-issue.sh：临时自签证书 → 向 CA 申请 → 安装 → reload，耗时 $(( $(date +%s) - t_issue ))s |"
 else
-    out "| ❌ | B3 acme-issue.sh 失败 |"; cat "$work/issue.log" >&2; failures=$((failures + 1))
+    out "| ❌ | B3 acme-issue.sh 失败 |"
+    grep -Ei 'error|invalid|failed|失败|timeout|connect' "$work/issue.log" >&2 || true
+    docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$pebble_name" >&2
+    exit 1
 fi
 docker exec "$nginx_name" nginx -t > "$work/nginx-t-https.log" 2>&1 \
     && out "| ✅ | B4 正式站点配置：\`nginx -t\` 通过 |" \

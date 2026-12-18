@@ -13,11 +13,11 @@
 | [`web/`](web) | 会员网站，手机优先，挂在站点根路径 `/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Vant 4 |
 | [`admin/`](admin) | 管理后台，桌面优先，挂在 `/admin/` | Vue 3、Vite 8、TypeScript、Vue Router、Pinia、Element Plus |
 | [`docs/`](docs) | 需求与设计、任务单、数据库设计 | Markdown |
-| [`deploy/`](deploy) | 部署相关：Docker Compose 编排（MySQL、Redis）、Nginx 配置，后续加入后端容器与备份脚本 | Docker Compose、Nginx |
+| [`deploy/`](deploy) | MySQL 与 Redis 编排、后端发布、HTTPS、备份恢复与隔离演练 | Docker Compose、systemd、Nginx、Bash |
 
 ### 路由
 
-Nginx 按路径路由，配置见 [`deploy/nginx/sgaa.conf`](deploy/nginx/sgaa.conf)：
+Nginx 的[测试站点](deploy/nginx/sgaa.conf)与[正式 HTTPS 模板](deploy/nginx/sgaa-https.conf.template)共用[路由配置](deploy/nginx/sgaa-routes.inc)。
 
 | 路径 | 去向 |
 | :--- | :--- |
@@ -134,7 +134,7 @@ npm run dev      # http://localhost:5174/admin/ ，/api 代理到 8080
 | `SGAA_UPLOAD_DIR`、`SGAA_UPLOAD_URL_PREFIX` | 开发期本地图片目录与访问前缀 |
 | `SGAA_SECRET_KEY` | 加密数据库里的密钥类配置（微信 AppSecret、Token、EncodingAESKey）的主密钥：32 字节随机数的 Base64，用 `openssl rand -base64 32` 生成，测试与正式环境不同。丢了就解不开已保存的密钥，要到后台重新填写；所有环境均须设置。公众号参数在后台「系统管理 → 微信配置」里填 |
 | `SGAA_LOG_FILE` | 仅正式环境：日志文件路径，默认 `/var/log/sgaa/server.log`；按天切分、保留 30 天。其他环境只输出到控制台，需要文件时设置 `LOGGING_FILE_NAME` |
-| `COS_REGION`、`COS_BUCKET`、`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_PUBLIC_URL_PREFIX` | COS 目标配置，存储实现尚待接入，过渡安排见一期需求 4.4 节 |
+| `COS_REGION`、`COS_BUCKET`、`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_PUBLIC_URL_PREFIX` | 正式站点图片桶的地域、含 APPID 的桶名、独立凭据和 HTTPS 访问前缀。备份桶另配，见部署说明第 11 节 |
 
 ## 验证
 
@@ -144,7 +144,7 @@ npm --prefix web run type-check
 npm --prefix admin run type-check
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) 在 PR 和主分支推送时跑后端测试、两端 `npm ci` 与构建（含类型检查），并连接独立的 MySQL、Redis 容器启动后端，检查健康接口、Flyway 迁移历史与演示数据重复导入。单元测试无需启动数据库。
+[GitHub Actions](.github/workflows/ci.yml) 在 PR 和主分支推送时跑后端测试、两端 `npm ci` 与构建（含类型检查），并连接独立的 MySQL、Redis 容器启动后端，检查健康接口、Flyway 迁移历史与演示数据重复导入。单元测试无需启动数据库。部署检查包括 ShellCheck、Pebble 签发与续期、MinIO 加密备份及隔离恢复，复现命令和验证边界见[部署说明](deploy/README.md)第 12.4 节。
 
 ## 构建与部署
 
@@ -154,7 +154,13 @@ npm --prefix web run build             # web/dist
 npm --prefix admin run build           # admin/dist
 ```
 
-服务器上的目录约定：`web/dist/*` 拷到 `/srv/sgaa/web/`，`admin/dist/*` 拷到 `/srv/sgaa/admin/`，后端 jar 由 systemd 以 `SPRING_PROFILES_ACTIVE=staging`（正式站点用 `prod`）运行在 `127.0.0.1:8080`，Nginx 加载 `deploy/nginx/sgaa.conf`。MySQL 与 Redis 用 `deploy/docker-compose.yml` 编排。服务器安装步骤见 [`deploy/README.md`](deploy/README.md) 第 8 节；之后每次发布在本机执行 `.\deploy\app\publish.ps1 -Server root@<服务器IP>`，构建、上传、重启一步完成。
+`web/dist/*` 和 `admin/dist/*` 分别部署到 `/srv/sgaa/web/` 和 `/srv/sgaa/admin/`。后端 jar 由 systemd 管理，监听 `127.0.0.1:8080`。MySQL 与 Redis 使用 [Docker Compose](deploy/docker-compose.yml)。发布命令见[部署说明](deploy/README.md)第 8.7 节。
+
+| 环境或操作 | 入口 | 部署说明 |
+| --- | --- | --- |
+| 测试站点 | `staging`、HTTP 80、[测试模板](deploy/app/sgaa-server.env.example) | 第 8 节 |
+| 正式站点 | `prod`、HTTPS 443、[数据库模板](deploy/.env.prod.example)、[应用模板](deploy/app/sgaa-server.prod.env.example) | 第 9–10 节，含证书自动续期、备案接口与回退 |
+| 每日备份与灾备 | [备份模板](deploy/ops/backup.env.example)、[定时器](deploy/ops/sgaa-backup.timer)、[恢复脚本](deploy/ops/sgaa-restore.sh) | 第 11–12 节，含真实 COS 上线前验证和隔离库恢复 |
 
 ## 文档索引
 
@@ -162,7 +168,7 @@ npm --prefix admin run build           # admin/dist
 | :--- | :--- | :--- |
 | [`AGENTS.md`](AGENTS.md) | 协作规则、安全与业务底线、交付前检查 | 每次开工 |
 | `README.md`（本文） | 目录结构、本地开发、配置与部署 | 第一次拉取代码时 |
-| [`deploy/README.md`](deploy/README.md) | 测试服务器安装 MySQL、Redis（Docker 或直接安装）；本机经 SSH 隧道连接；后端与 Nginx 的部署和发布（第 8 节） | 第一次搭环境、发布时 |
+| [`deploy/README.md`](deploy/README.md) | 安装、SSH 隧道、发布、正式 HTTPS 切换、每日备份和灾备恢复 | 搭环境、发布、演练与恢复时 |
 | [`docs/database.md`](docs/database.md) | 数据库设计约定、表关系、设计决定记录；逐列定义见 Flyway 脚本 | 写任何涉及数据的代码之前 |
 | [`server/src/main/resources/db/migration/README.md`](server/src/main/resources/db/migration/README.md) | Flyway 脚本命名与修改规则 | 改表结构之前 |
 | [功能基线](docs/spec/SPEC.md) | 角色、权限矩阵、页面与功能模块、原型数据模型 | 实现功能前 |

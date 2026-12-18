@@ -5,6 +5,7 @@
 # - style-src 'unsafe-inline'：Vue 与 Vant / Element Plus 用内联 style 属性定位，去掉会让弹层、滑块错位。
 # - img-src data: blob: https:：拼图验证码是 data: 图片，图片上传预览用 blob:，正式环境图片在 COS 自定义域名（https）。
 # - connect-src 'self'：接口只走本站 /api/。
+# - font-src：Vant 优先用内嵌 WOFF2，仅允许其 CSS 声明的备用 WOFF 文件。升级 Vant 时复核路径。
 # - frame-ancestors 'self'：不允许被其他网站嵌入（防点击劫持），与 X-Frame-Options 一致。
 include /srv/sgaa/app/deploy/nginx/sgaa-headers-base.inc;
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://res.wx.qq.com https://res2.wx.qq.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://res.wx.qq.com https://res2.wx.qq.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://at.alicdn.com/t/c/font_2553510_ciljc7axaw7.woff; connect-src 'self'; media-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;

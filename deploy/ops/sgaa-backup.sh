@@ -52,11 +52,24 @@ cos_curl() {
 check_retention() {
     local xml days
     xml="$(cos_curl "${SGAA_BACKUP_COS_URL}/?lifecycle")" || die "读取桶的生命周期规则失败（子账号需要 GetBucketLifecycle 权限）"
-    # 取出包含备份前缀的规则里的过期天数
-    days="$(tr -d '\n\r' <<< "$xml" | grep -o '<Rule>.*</Rule>' | sed 's#</Rule>#</Rule>\n#g' \
-        | grep -F "<Prefix>${SGAA_BACKUP_COS_PREFIX}</Prefix>" | grep -o '<Days>[0-9]*</Days>' | head -1 | tr -dc '0-9')" || true
+    # Transition 也有 Days。只核对已启用、覆盖整个备份前缀的 Expiration。
+    days="$(python3 -c '
+import sys
+import xml.etree.ElementTree as ET
+root = ET.parse(sys.stdin).getroot()
+for node in root.iter():
+    node.tag = node.tag.rsplit("}", 1)[-1]
+for rule in root.findall("Rule"):
+    scope = rule.find("Filter")
+    if scope is not None and len(scope) != 1:
+        continue
+    prefix = (scope if scope is not None else rule).findtext("Prefix")
+    expiration = rule.findtext("Expiration/Days")
+    if prefix == sys.argv[1] and rule.findtext("Status") == "Enabled" and expiration:
+        print(expiration.strip())
+' "$SGAA_BACKUP_COS_PREFIX" <<< "$xml")" || die "无法解析生命周期配置，请检查 XML 和 python3"
     if [[ -z "$days" ]]; then
-        die "桶里没有前缀为 ${SGAA_BACKUP_COS_PREFIX} 的过期规则：备份不会被自动删除，请按 deploy/README.md 第 11.1 节配置"
+        die "未找到已启用且覆盖整个 ${SGAA_BACKUP_COS_PREFIX} 前缀的过期规则，请按 deploy/README.md 第 11.1 节检查"
     fi
     if [[ "$days" != "$SGAA_BACKUP_RETENTION_DAYS" ]]; then
         die "前缀 ${SGAA_BACKUP_COS_PREFIX} 的过期天数是 ${days}，应为 ${SGAA_BACKUP_RETENTION_DAYS}"
