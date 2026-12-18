@@ -3,8 +3,6 @@
 // 新增页面：在这里加路由，同时在新的迁移脚本里登记 sys_menu 与 sys_permission（并授予 super_admin）。
 import type { RouteRecordRaw } from 'vue-router'
 
-const placeholder = () => import('@/views/PlaceholderView.vue')
-
 export const pageRoutes: RouteRecordRaw[] = [
   {
     path: 'members',
@@ -13,7 +11,7 @@ export const pageRoutes: RouteRecordRaw[] = [
     meta: { title: '会员审核', menu: true },
   },
   { path: 'articles', name: 'ArticleList', component: () => import('@/views/article/ArticleListView.vue'), meta: { title: '文章与富文本', menu: true } },
-  { path: 'photos', name: 'PhotoList', component: placeholder, meta: { title: '照片墙管理', menu: true } },
+  { path: 'photos', name: 'PhotoList', component: () => import('@/views/photo/PhotoListView.vue'), meta: { title: '照片墙管理', menu: true } },
   { path: 'events', name: 'EventList', component: () => import('@/views/event/EventListView.vue'), meta: { title: '活动管理', menu: true } },
   {
     path: 'categories',
@@ -27,7 +25,6 @@ export const pageRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/moderation/ModerationCenterView.vue'),
     meta: { title: '留言与评论管理', menu: true },
   },
-  { path: 'notices', name: 'NoticeList', component: placeholder, meta: { title: '系统与审核通知', menu: true } },
   {
     path: 'settings',
     name: 'SiteSetting',

@@ -184,6 +184,13 @@ input {
   color: var(--ink);
   background: var(--bg);
   font-size: 16px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .15);
 }
 
 input::placeholder {

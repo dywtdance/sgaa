@@ -42,8 +42,8 @@ onMounted(load)
 
     <template v-else-if="policy">
       <SectionHeading page eyebrow="个人信息与隐私" title="隐私政策">
-        <span class="status-pill" :class="policy.published ? 'status-pill--ok' : 'status-pill--pending'">
-          {{ policy.published ? `版本 ${policy.version}` : '待补充' }}
+        <span v-if="policy.published && policy.version" class="status-pill status-pill--ok">
+          版本 {{ policy.version }}
         </span>
       </SectionHeading>
 
@@ -54,16 +54,10 @@ onMounted(load)
       </template>
 
       <section v-else class="solid-panel pending-box" role="status">
-        <h2 class="pending-box__title">隐私政策正文待校友会确认发布（待补充）</h2>
-        <p class="pending-box__text">
-          正式隐私政策条款须由校友会确认后发布，当前页面不代写正式法律文本。上线前将在此公布经确认的正式隐私政策，明确说明校友认证与社区服务所涉个人信息（如联系方式、学号、可选关联的微信标识等）的收集范围、使用目的、留存规则与联系渠道。
-        </p>
+        <p class="pending-box__text">隐私政策正在完善中，如有疑问请联系秘书处。</p>
         <p v-if="policy.secretaryEmail" class="pending-box__contact">
-          如需咨询个人信息相关事宜，请联系秘书处：
+          秘书处邮箱：
           <a :href="`mailto:${policy.secretaryEmail}`" class="contact-link">{{ policy.secretaryEmail }}</a>
-        </p>
-        <p v-else class="pending-box__contact">
-          如需咨询个人信息相关事宜，可前往「联系我们」页面联系校友会秘书处。
         </p>
       </section>
 
@@ -102,11 +96,6 @@ onMounted(load)
   background: var(--ok-bg);
 }
 
-.status-pill--pending {
-  color: var(--warn-text);
-  background: var(--warn-bg);
-}
-
 .privacy-meta {
   margin: 0 0 var(--space-4);
   font-size: var(--fs-sm);
@@ -126,24 +115,18 @@ onMounted(load)
 }
 
 .pending-box {
-  border-left: 3px solid var(--warn-text);
-}
-
-.pending-box__title {
-  margin: 0 0 var(--space-3);
-  font: 700 var(--fs-lg)/1.4 var(--serif);
-  color: var(--ink);
+  border-left: 3px solid var(--accent);
 }
 
 .pending-box__text {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   font-size: var(--fs-base);
   line-height: 1.8;
   color: var(--ink2);
 }
 
 .pending-box__contact {
-  margin: 0;
+  margin: var(--space-3) 0 0;
   font-size: var(--fs-sm);
   line-height: 1.7;
   color: var(--muted);

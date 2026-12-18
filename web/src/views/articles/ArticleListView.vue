@@ -98,14 +98,6 @@ function clearSearch() {
   keyword.value = ''
 }
 
-function aboutSubmission() {
-  void showDialog({
-    title: '会员投稿（二期）',
-    message: '一期文章由秘书处统一编辑发布。会员投稿将在二期开放，如有稿件可先联系秘书处。',
-    confirmButtonText: '知道了',
-  })
-}
-
 onMounted(async () => {
   try {
     categories.value = await articleApi.categories()
@@ -118,9 +110,7 @@ onMounted(async () => {
 
 <template>
   <section class="container articles">
-    <SectionHeading title="文章" eyebrow="会务动态 · 校友故事" page>
-      <button type="button" class="submit-entry" @click="aboutSubmission">我要投稿（二期）</button>
-    </SectionHeading>
+    <SectionHeading title="文章" eyebrow="会务动态 · 校友故事" page />
 
     <Search v-model="keyword" class="search" shape="round" placeholder="搜索文章标题或摘要" aria-label="搜索文章"
       :clearable="true" @search="reset" />
@@ -157,7 +147,7 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 
-.submit-entry, .text-button {
+.text-button {
   min-height: 44px;
   padding: 0 4px;
   border: none;
@@ -226,7 +216,7 @@ onMounted(async () => {
 }
 
 @media (hover: hover) {
-  .submit-entry:hover, .text-button:hover {
+  .text-button:hover {
     color: var(--accent-d);
   }
 }

@@ -109,7 +109,7 @@ onMounted(load)
   </div>
 
   <el-alert v-if="view && !view.secretKeyReady" type="warning" show-icon :closable="false" class="wx__alert"
-    title="服务器没有配置 SGAA_SECRET_KEY，不能保存 AppSecret 等密钥。请运维按 deploy/README.md 第 8.3 节配置后重启后端。" />
+    title="服务器尚未配置密钥加密，暂时无法保存，请联系技术人员处理。" />
   <el-alert v-if="view?.problem" type="error" show-icon :closable="false" class="wx__alert" :title="view.problem" />
 
   <div v-loading="loading" class="panel wx__panel">

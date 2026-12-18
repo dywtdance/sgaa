@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 首页（docs/plan/08-home.md；SPEC 4.1、4.10；DESIGN.md 方向 A；mobile/README.md 5.1、5.6）。
 // 首屏数据由 GET /api/home 一次聚合返回，减少冷启动请求；切换文章栏目或继续下滑时复用 /api/articles 分页加载。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Icon, Tab, Tabs } from 'vant'
 import { articleApi, type ArticleCard as ArticleCardItem } from '@/api/articles'
@@ -69,6 +69,50 @@ const pinnedCover = computed(() => {
   return p ? p.coverThumbUrl || p.coverUrl : null
 })
 
+const heroPhotos = computed(() => home.value?.featuredPhotos.slice(0, 3) ?? [])
+
+const heroUpcomingEvent = computed(() => {
+  const list = home.value?.upcomingEvents ?? []
+  return list.find((e) => e.phase === 'open') ?? list[0] ?? null
+})
+
+const pageRef = ref<HTMLElement>()
+let revealObserver: IntersectionObserver | null = null
+
+function setupReveal() {
+  revealObserver?.disconnect()
+  revealObserver = null
+  const root = pageRef.value
+  if (!root) return
+  const targets = Array.from(root.querySelectorAll<HTMLElement>('.reveal-item'))
+  if (!targets.length) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced || typeof IntersectionObserver === 'undefined') {
+    targets.forEach((el) => el.classList.add('is-visible'))
+    return
+  }
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          revealObserver?.unobserve(entry.target)
+        }
+      }
+    },
+    { rootMargin: '0px 0px -6% 0px', threshold: 0.04 },
+  )
+  targets.forEach((el) => {
+    const rect = el.getBoundingClientRect()
+    if (rect.top < window.innerHeight * 0.96) {
+      el.classList.add('is-visible')
+    } else {
+      el.classList.add('reveal-ready')
+      revealObserver?.observe(el)
+    }
+  })
+}
+
 function seedArticlesFromHome(payload: HomePayload) {
   articleGen++
   activeCategory.value = 'all'
@@ -86,6 +130,8 @@ async function loadHome() {
     const payload = await homeApi.get()
     home.value = payload
     seedArticlesFromHome(payload)
+    await nextTick()
+    setupReveal()
   } catch {
     homeError.value = true
   } finally {
@@ -162,6 +208,10 @@ onMounted(() => {
   void loadHome()
 })
 
+onBeforeUnmount(() => {
+  revealObserver?.disconnect()
+})
+
 // 登录、退出或审核状态变化时刷新首页聚合，确保身份状态卡片实时同步
 watch(
   () => `${auth.me?.id ?? 'guest'}:${auth.me?.status ?? 'guest'}`,
@@ -172,7 +222,7 @@ watch(
 </script>
 
 <template>
-  <div class="container home-page">
+  <div ref="pageRef" class="container home-page">
     <!-- 首屏加载与错误重试 -->
     <div v-if="homeLoading && !home" class="home-skeleton">
       <ContentSkeleton layout="detail" />
@@ -184,9 +234,9 @@ watch(
       <!-- 1. 首页活动轮播 / 滚动消息条 -->
       <HomeBanner v-if="home.banner.enabled && home.banner.items.length" :banner="home.banner" />
 
-      <!-- 2. 首屏：游客看品牌区，已登录会员看对应身份状态卡片 -->
+      <!-- 2. 首屏：桌面端与下方主栏/336px 侧栏严格对齐；移动端垂直堆叠完整展示卡 -->
       <section class="hero-section">
-        <div v-if="home.viewerStatus.role === 'guest'" class="glass-hero">
+        <div v-if="home.viewerStatus.role === 'guest'" class="glass-hero hero-primary">
           <p class="eyebrow">欢迎回家 · {{ home.profile.siteName }}</p>
           <h1 v-if="home.profile.slogan" class="hero-title">{{ home.profile.slogan }}</h1>
           <h1 v-else class="hero-title">北江由此出发，<br />你也是。<em>欢迎回家。</em></h1>
@@ -201,13 +251,107 @@ watch(
             <Button to="/guestbook">校友留言板</Button>
           </div>
         </div>
-        <HomeStatusCard v-else :viewer="home.viewerStatus" :profile="home.profile" />
+        <HomeStatusCard v-else class="hero-primary" :viewer="home.viewerStatus" :profile="home.profile" />
+
+        <!-- 桌面端右侧 336px 展示卡（与下方实时统计侧栏同宽对齐） -->
+        <aside class="hero-showcase" aria-label="校友会风貌与快捷预览">
+          <div
+            v-if="heroPhotos.length"
+            class="hero-mosaic"
+            :class="{
+              'hero-mosaic--single': heroPhotos.length === 1,
+              'hero-mosaic--pair': heroPhotos.length === 2,
+            }"
+          >
+            <button
+              v-for="(photo, idx) in heroPhotos"
+              :key="photo.id"
+              type="button"
+              class="hero-mosaic__tile"
+              :class="{ 'hero-mosaic__tile--lead': idx === 0 }"
+              :aria-label="`查看大图：${photo.title}`"
+              @click="openPhoto(idx)"
+            >
+              <img
+                :src="photo.thumbUrl || photo.url"
+                :alt="photo.title"
+                decoding="async"
+                class="hero-mosaic__img"
+              />
+              <span class="glass-caption hero-mosaic__caption">
+                <span class="hero-mosaic__title">{{ photo.title }}</span>
+              </span>
+            </button>
+          </div>
+
+          <div v-else class="glass-hero hero-badge">
+            <svg class="hero-badge__rings" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+              <circle cx="132" cy="48" r="96" stroke="currentColor" stroke-opacity=".11" stroke-width="1.2" />
+              <circle cx="132" cy="48" r="72" stroke="currentColor" stroke-opacity=".16" stroke-width="1" />
+              <circle cx="132" cy="48" r="48" stroke="currentColor" stroke-opacity=".22" stroke-width="1.3" />
+              <circle cx="132" cy="48" r="26" stroke="currentColor" stroke-opacity=".28" stroke-width="1" />
+              <circle cx="132" cy="48" r="7" fill="currentColor" fill-opacity=".26" />
+            </svg>
+
+            <div class="hero-badge__head">
+              <span class="hero-badge__seal" aria-hidden="true">
+                <img src="/rings.svg" alt="" width="24" height="24" />
+              </span>
+              <span class="hero-badge__kicker">丹霞年轮 · 母校印记</span>
+            </div>
+
+            <ul class="hero-geo" aria-label="学校概况">
+              <li>
+                <strong>1958</strong>
+                <span>建校</span>
+              </li>
+              <li>
+                <strong>广东韶关</strong>
+                <span>北江起点</span>
+              </li>
+              <li>
+                <strong>丹霞山</strong>
+                <span>世界自然遗产</span>
+              </li>
+            </ul>
+
+            <div v-if="heroUpcomingEvent" class="hero-badge__event">
+              <div class="hero-badge__event-meta">
+                <span class="hero-badge__event-date">
+                  {{ Number(heroUpcomingEvent.startTime.slice(5, 7)) }} 月 {{ heroUpcomingEvent.startTime.slice(8, 10) }} 日
+                </span>
+                <span :class="{ 'hero-badge__event-open': heroUpcomingEvent.phase === 'open' }">
+                  {{ heroUpcomingEvent.phaseText }}
+                </span>
+              </div>
+              <p class="hero-badge__event-title">{{ heroUpcomingEvent.title }}</p>
+              <RouterLink :to="`/event/${heroUpcomingEvent.id}`" class="hero-badge__link">
+                查看报名 <Icon name="arrow" aria-hidden="true" />
+              </RouterLink>
+            </div>
+
+            <nav v-else class="hero-badge__links" aria-label="快捷入口">
+              <RouterLink to="/photos" class="hero-quick">
+                <span>照片墙</span>
+                <Icon name="arrow" aria-hidden="true" />
+              </RouterLink>
+              <RouterLink to="/guestbook" class="hero-quick">
+                <span>校友留言板</span>
+                <Icon name="arrow" aria-hidden="true" />
+              </RouterLink>
+              <RouterLink to="/join" class="hero-quick">
+                <span>加入我们</span>
+                <Icon name="arrow" aria-hidden="true" />
+              </RouterLink>
+            </nav>
+          </div>
+        </aside>
       </section>
 
       <!-- 3. 全站系统公告（所有角色可见） -->
       <section v-if="home.announcements.length" class="announcements" aria-label="全站系统公告">
         <div class="announcements__head">
-          <p class="eyebrow announcements__eyebrow">全站公告</p>
+          <h2 class="announcements__title">全站公告</h2>
         </div>
         <ul class="announcements__list">
           <li v-for="item in home.announcements" :key="item.id">
@@ -258,8 +402,8 @@ watch(
           </section>
 
           <!-- 4.2 文章卡片流（按栏目切换 + 滚动加载更多） -->
-          <section class="home-block" aria-label="最新文章">
-            <SectionHeading title="最新文章" eyebrow="会务动态 · 校友故事">
+          <section class="home-block reveal-item" aria-label="最新文章">
+            <SectionHeading title="最新文章">
               <RouterLink to="/articles" class="section-more">
                 全部文章 <Icon name="arrow" aria-hidden="true" />
               </RouterLink>
@@ -303,8 +447,8 @@ watch(
           </section>
 
           <!-- 4.3 近期活动（方向 A 毛玻璃活动卡 + 实色日期块） -->
-          <section class="home-block" aria-label="近期活动">
-            <SectionHeading title="近期活动" eyebrow="相聚韶院">
+          <section class="home-block reveal-item" aria-label="近期活动">
+            <SectionHeading title="近期活动">
               <RouterLink to="/events" class="section-more">
                 全部活动 <Icon name="arrow" aria-hidden="true" />
               </RouterLink>
@@ -349,8 +493,8 @@ watch(
           </section>
 
           <!-- 4.4 照片精选（前 4 张，50% 毛玻璃图注，点击打开灯箱） -->
-          <section class="home-block" aria-label="照片精选">
-            <SectionHeading title="照片精选" eyebrow="光影记忆">
+          <section class="home-block reveal-item" aria-label="照片精选">
+            <SectionHeading title="照片精选">
               <RouterLink to="/photos" class="section-more">
                 进入照片墙 <Icon name="arrow" aria-hidden="true" />
               </RouterLink>
@@ -411,9 +555,8 @@ watch(
           </section>
 
           <!-- 热门文章 -->
-          <section class="aside-card" aria-label="热门文章">
+          <section class="aside-card reveal-item" aria-label="热门文章">
             <h2 class="aside-card__title">热门文章</h2>
-            <p class="aside-card__note">热度 = 阅读×1 + 点赞×5 + 收藏×8 + 评论×10</p>
             <ol v-if="home.hotArticles.length" class="hot-list">
               <li v-for="(item, idx) in home.hotArticles" :key="item.article.id">
                 <RouterLink :to="`/articles/${item.article.id}`" class="hot-item">
@@ -494,14 +637,254 @@ watch(
   padding-block: var(--space-4);
 }
 
-/* ---- 首屏品牌区（方向 A：左信息面板，右侧留白给年轮） ---- */
+/* ---- 首屏品牌区（桌面双栏严格对齐下方主栏 + 336px 侧栏，手机端垂直堆叠同款卡片） ---- */
 .hero-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   padding-block: var(--space-4) var(--space-6);
 }
 
+.hero-primary {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .glass-hero {
-  max-width: 700px;
   padding: 28px 24px;
+}
+
+.hero-showcase {
+  display: block;
+  min-width: 0;
+}
+
+.hero-mosaic {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(196px, 1.35fr) minmax(112px, 1fr);
+  gap: 10px;
+  height: 100%;
+}
+
+.hero-mosaic--single {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(280px, 1fr);
+}
+
+.hero-mosaic--pair {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(170px, 1.25fr) minmax(126px, 1fr);
+}
+
+.hero-mosaic__tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--r-lg);
+  background: var(--line);
+  box-shadow: var(--sh1);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 320ms var(--ease-out), box-shadow 320ms var(--ease-out);
+}
+
+.hero-mosaic__tile--lead {
+  grid-column: 1 / -1;
+}
+
+.hero-mosaic__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 480ms var(--ease-out);
+}
+
+.hero-mosaic__caption {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: block;
+  padding: 5px 10px;
+}
+
+.hero-mosaic__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hero-badge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  height: 100%;
+  padding: 24px 22px;
+  overflow: hidden;
+}
+
+.hero-badge__rings {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 180px;
+  height: 180px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.hero-badge__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-badge__seal {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.hero-badge__kicker {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ochre);
+}
+
+.hero-geo {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 16px 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.hero-geo li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hero-geo strong {
+  font: 700 16px/1.3 var(--serif);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.hero-geo span {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hero-badge__event {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.hero-badge__event-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.hero-badge__event-date {
+  font-weight: 600;
+  color: var(--ochre);
+}
+
+.hero-badge__event-open {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hero-badge__event-title {
+  margin: 0;
+  font: 700 15px/1.45 var(--serif);
+  color: var(--ink);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.hero-badge__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 32px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.hero-badge__links {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+
+.hero-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.2s, color 0.2s, transform 0.25s var(--ease-out);
+}
+
+.reveal-ready {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 640ms var(--ease-out), transform 640ms var(--ease-out);
+}
+
+.reveal-ready.is-visible {
+  opacity: 1;
+  transform: none;
 }
 
 .hero-title {
@@ -540,8 +923,11 @@ watch(
   box-shadow: var(--sh1);
 }
 
-.announcements__eyebrow {
-  margin-bottom: 6px;
+.announcements__title {
+  margin: 0 0 6px;
+  font: 700 var(--fs-sm)/1.4 var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--ochre);
 }
 
 .announcements__list {
@@ -866,6 +1252,7 @@ watch(
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--sh1);
+  transition: border-color 280ms var(--ease-out), box-shadow 320ms var(--ease-out), transform 320ms var(--ease-out);
 }
 
 .aside-card__head {
@@ -881,11 +1268,10 @@ watch(
   color: var(--ink);
 }
 
-.aside-card__note {
-  margin: 6px 0 12px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  line-height: 1.5;
+.hot-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .stats-grid {
@@ -916,11 +1302,6 @@ watch(
 }
 
 /* ---- 热门文章 ---- */
-.hot-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 .hot-list li + li {
   border-top: 1px solid var(--line);
@@ -1055,15 +1436,43 @@ watch(
     color: var(--accent-d);
   }
 
-  .photo-tile:hover {
+  .photo-tile:hover,
+  .hero-mosaic__tile:hover {
     box-shadow: var(--sh2);
+  }
+
+  .aside-card:hover {
+    border-color: var(--line2);
+    box-shadow: 0 12px 28px -16px rgba(70, 45, 25, 0.2);
+  }
+
+  .hero-badge__link:hover {
+    color: var(--accent-d);
+  }
+
+  .hero-quick:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .pinned-card:not(:active):hover,
-  .photo-tile:hover {
+  .photo-tile:hover,
+  .hero-mosaic__tile:hover {
     transform: translateY(-4px);
+  }
+
+  .aside-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .hero-mosaic__tile:hover .hero-mosaic__img {
+    transform: scale(1.04);
+  }
+
+  .hero-quick:hover {
+    transform: translateY(-1px);
   }
 }
 
@@ -1077,6 +1486,14 @@ watch(
 @media (max-width: 380px) {
   .glass-hero {
     padding: 24px 16px;
+  }
+
+  .hero-badge {
+    padding: 20px 16px;
+  }
+
+  .hero-geo {
+    gap: 8px;
   }
 }
 
@@ -1128,6 +1545,9 @@ watch(
   }
 
   .hero-section {
+    grid-template-columns: minmax(0, 1fr) 336px;
+    gap: 32px;
+    align-items: stretch;
     padding-block: var(--space-6) var(--space-7);
   }
 

@@ -148,7 +148,6 @@ defineExpose({ open })
         <p class="card-preview__site">韶关学院校友会</p>
       </div>
     </div>
-    <button type="button" class="poster" @click="showToast('分享海报将在二期提供')">生成分享海报（二期）</button>
   </Popup>
 </template>
 
@@ -219,6 +218,13 @@ defineExpose({ open })
   color: var(--ink);
   background: var(--bg);
   font-size: 16px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.link-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .15);
 }
 
 .share-panel {
@@ -324,22 +330,5 @@ defineExpose({ open })
   flex: none;
   object-fit: cover;
   border-radius: 8px;
-}
-
-.poster {
-  min-height: 44px;
-  margin-top: 12px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .poster:hover {
-    color: var(--accent-d);
-  }
 }
 </style>

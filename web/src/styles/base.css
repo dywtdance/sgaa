@@ -9,6 +9,16 @@
   --van-danger-color: var(--accent);
   --van-text-color-3: var(--muted);
   --van-border-color: var(--line);
+  --van-background-2: var(--paper);
+  --van-active-color: #f1ece3;
+  --van-skeleton-paragraph-background: var(--line);
+  --van-skeleton-avatar-background: var(--line);
+  --van-cell-background: var(--paper);
+  --van-cell-group-background: var(--paper);
+  --van-cell-right-icon-color: var(--muted);
+  --van-search-left-icon-color: var(--muted);
+  --van-field-clear-icon-color: var(--muted);
+  --van-field-right-icon-color: var(--muted);
   --van-font-size-xs: var(--fs-xs);
   --van-font-size-sm: var(--fs-sm);
   --van-font-size-md: var(--fs-base);
@@ -46,9 +56,15 @@ html {
 
 body {
   margin: 0;
+  background: transparent;
   color: var(--ink);
   font: var(--fs-base)/1.7 var(--sans);
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  background: transparent;
 }
 
 button, input, textarea, select {
@@ -60,14 +76,57 @@ body :focus-visible, body [class*="van-"]:focus-visible {
   outline-offset: 3px;
 }
 
+/* 圆角外框内仅抑制文本输入控件本身的内层直角轮廓，保留清除图标、取消按钮和行内按钮的键盘焦点环 */
+body .van-field .van-field__control:focus-visible,
+body .van-search__content input:focus-visible {
+  outline: none;
+}
+
+.van-search__content,
+.dock__field-wrap .van-field,
+.composer .van-field {
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+
+.van-search__content:focus-within,
+.dock__field-wrap:focus-within .van-field,
+.composer .van-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .15);
+}
+
+.van-cell-group--inset {
+  border: 1px solid var(--line);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.van-cell-group--inset .van-cell {
+  transition: background-color .18s, box-shadow .18s;
+}
+
+.van-cell-group--inset .van-cell:focus-within {
+  background-color: #fcf7f4;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.van-cell-group--inset .van-cell:has([readonly]):focus-within {
+  background-color: var(--paper);
+  box-shadow: none;
+}
+
+.van-cell-group--inset:has(.van-field:not(:has([readonly]))):focus-within {
+  border-color: rgba(179, 54, 31, .45);
+  box-shadow: 0 0 0 3px rgba(179, 54, 31, .1);
+}
+
 .page {
   min-height: 100vh;
   min-height: 100svh;
 }
 
-/* 非首屏的辅助文字直接落在等高线上，衬白以保证线条穿过时的对比度。 */
+/* 非首屏的辅助文字落在等高线上，保留极淡衬白既透出等高线与暖光、又保证对比度。 */
 .page--reading {
-  background: rgba(255,255,255,.36);
+  background: rgba(255,255,255,.14);
 }
 
 .page--with-tabbar {
@@ -97,21 +156,11 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 }
 
 .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   color: var(--ochre);
   font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: .08em;
-}
-
-.eyebrow::before {
-  content: "";
-  width: 28px;
-  height: 2px;
-  background: currentColor;
 }
 
 .icon-button {
@@ -129,7 +178,11 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 
 .van-button {
   font-weight: 600;
-  transition: background-color .2s, border-color .2s, transform .25s var(--ease-out);
+  transition: background-color .2s, border-color .2s, box-shadow .25s var(--ease-out), transform .25s var(--ease-out);
+}
+
+.van-button--primary:not(:disabled, .van-button--loading, .van-button--plain) {
+  box-shadow: 0 6px 18px -8px rgba(179, 54, 31, .65);
 }
 
 .van-button--disabled {
@@ -147,6 +200,7 @@ body :focus-visible, body [class*="van-"]:focus-visible {
   .van-button--primary:not(:disabled, .van-button--loading, .van-button--plain):hover {
     background-color: var(--accent-d);
     border-color: var(--accent-d);
+    box-shadow: 0 10px 24px -8px rgba(179, 54, 31, .75);
   }
 
   .van-button--default:not(:disabled, .van-button--loading):hover {
@@ -157,6 +211,12 @@ body :focus-visible, body [class*="van-"]:focus-visible {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .van-button:not(:disabled, :active, .van-button--loading):hover {
     transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .van-button:not(:disabled, .van-button--loading):active {
+    transform: translateY(0) scale(.98);
   }
 }
 
@@ -207,7 +267,7 @@ body :focus-visible, body [class*="van-"]:focus-visible {
   }
 }
 
-/* ---- 登录、认证申请、改密等表单页 ---- */
+/* ---- 登录、认证申请、改密、资料编辑等表单页（已有 560px 居中限宽） ---- */
 .auth-page {
   max-width: 560px;
   margin: 0 auto;
