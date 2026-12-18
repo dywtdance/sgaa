@@ -9,6 +9,7 @@ export const moduleLabels: Record<string, string> = {
   article: '文章',
   photo: '照片',
   event: '活动',
+  category: '分类',
   comment: '留言与评论',
   notice: '通知',
   site: '站点设置',

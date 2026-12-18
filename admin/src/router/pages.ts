@@ -15,10 +15,20 @@ export const pageRoutes: RouteRecordRaw[] = [
   { path: 'articles', name: 'ArticleList', component: placeholder, meta: { title: '文章与富文本', menu: true } },
   { path: 'photos', name: 'PhotoList', component: placeholder, meta: { title: '照片墙管理', menu: true } },
   { path: 'events', name: 'EventList', component: placeholder, meta: { title: '活动管理', menu: true } },
-  { path: 'categories', name: 'CategoryList', component: placeholder, meta: { title: '分类管理', menu: true } },
+  {
+    path: 'categories',
+    name: 'CategoryList',
+    component: () => import('@/views/site/CategoryListView.vue'),
+    meta: { title: '分类管理', menu: true },
+  },
   { path: 'moderation', name: 'ModerationCenter', component: placeholder, meta: { title: '留言与评论管理', menu: true } },
   { path: 'notices', name: 'NoticeList', component: placeholder, meta: { title: '系统与审核通知', menu: true } },
-  { path: 'settings', name: 'SiteSetting', component: placeholder, meta: { title: '站点设置', menu: true } },
+  {
+    path: 'settings',
+    name: 'SiteSetting',
+    component: () => import('@/views/site/SiteSettingView.vue'),
+    meta: { title: '站点设置', menu: true },
+  },
   {
     path: 'system/users',
     name: 'SysUserList',
