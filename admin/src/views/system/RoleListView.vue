@@ -47,7 +47,7 @@ const formRules: FormRules = {
 /** 自动生成满足后端规则（^[a-z][a-z0-9_]{1,31}$）的唯一角色编码，避免向运营人员暴露内部英文标识。 */
 function generateRoleCode(): string {
   const ts = Date.now().toString(36).replace(/[^a-z0-9]/g, '')
-  const rand = Math.random().toString(36).slice(2, 6).replace(/[^a-z0-9]/g, '0')
+  const rand = Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, '').padEnd(6, '0')
   return `role_${ts}_${rand}`.slice(0, 32)
 }
 

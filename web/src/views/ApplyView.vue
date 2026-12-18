@@ -167,7 +167,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <TopBar title="校友认证" />
+  <TopBar title="校友认证" max-width="480px" />
   <div class="auth-page">
     <template v-if="mode === 'blocked'">
       <p class="auth-page__notice">
@@ -271,8 +271,8 @@ onMounted(async () => {
 }
 
 .apply-hint {
-  margin: var(--space-2) var(--space-4) 0;
-  padding: 0 var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0 2px;
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--text-muted);

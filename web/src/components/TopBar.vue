@@ -4,7 +4,7 @@ import { Icon } from 'vant'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-const props = defineProps<{ title: string; coverHeight?: number }>()
+const props = defineProps<{ title: string; coverHeight?: number; maxWidth?: string }>()
 const scroll = ref(window.scrollY)
 function updateScroll() {
   scroll.value = window.scrollY
@@ -25,7 +25,11 @@ function onLeft() {
 </script>
 
 <template>
-  <header class="top-bar" :class="{ 'on-cover': coverHeight && scroll < coverHeight, overlay: coverHeight }">
+  <header
+    class="top-bar"
+    :class="{ 'on-cover': coverHeight && scroll < coverHeight, overlay: coverHeight }"
+    :style="maxWidth ? { '--top-bar-max': maxWidth } : undefined"
+  >
     <button type="button" class="top-bar__left" :aria-label="canGoBack ? '返回' : '回到首页'" @click="onLeft">
       <span v-if="canGoBack" class="top-bar__back" aria-hidden="true" />
       <template v-else><Icon name="home-o" aria-hidden="true" />首页</template>
@@ -41,10 +45,11 @@ function onLeft() {
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  grid-template-columns: minmax(76px, 1fr) minmax(0, auto) minmax(76px, 1fr);
   align-items: center;
+  gap: 8px;
   height: calc(52px + var(--safe-top));
-  padding: var(--safe-top) max(8px, (100% - 1200px) / 2) 0;
+  padding: var(--safe-top) max(12px, calc((100% - var(--top-bar-max, 1200px)) / 2)) 0;
   background: var(--paper);
   border-bottom: 1px solid var(--border-hairline);
 }
@@ -72,17 +77,19 @@ function onLeft() {
 }
 
 .top-bar__left {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-2) 0 0;
   border: none;
   background: none;
   color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-sm);
+  white-space: nowrap;
   cursor: pointer;
 }
 

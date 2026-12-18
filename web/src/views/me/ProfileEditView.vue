@@ -80,8 +80,8 @@ onMounted(load)
 </script>
 
 <template>
-  <TopBar title="资料编辑" />
-  <div class="auth-page">
+  <TopBar title="资料编辑" max-width="760px" />
+  <div class="auth-page auth-page--wide">
     <div v-if="loading" class="profile-skeleton">
       <Skeleton :row="6" :animate="!reducedMotion" />
     </div>
@@ -157,11 +157,7 @@ onMounted(load)
 
 <style scoped>
 .profile-skeleton {
-  margin: 0 var(--space-4);
-  padding: var(--space-5);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  padding: var(--space-2) 0;
 }
 
 .profile-readonly-tip {

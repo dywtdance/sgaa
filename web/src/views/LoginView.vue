@@ -42,7 +42,7 @@ async function submit() {
 </script>
 
 <template>
-  <TopBar title="登录" />
+  <TopBar title="登录" max-width="480px" />
   <div class="auth-page">
     <Form @submit="submit">
       <CellGroup inset>

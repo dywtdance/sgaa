@@ -147,7 +147,7 @@ onBeforeUnmount(stopCountdown)
 </script>
 
 <template>
-  <TopBar title="找回密码" />
+  <TopBar title="找回密码" max-width="480px" />
   <div class="auth-page">
     <section v-if="done" class="reset-success" aria-live="polite">
       <div class="reset-success__icon" aria-hidden="true">
@@ -286,8 +286,8 @@ onBeforeUnmount(stopCountdown)
 }
 
 .reset-hint {
-  margin: var(--space-2) var(--space-4) 0;
-  padding: 0 var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0 2px;
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--text-muted);
@@ -295,12 +295,8 @@ onBeforeUnmount(stopCountdown)
 }
 
 .reset-success {
-  margin: var(--space-4);
-  padding: var(--space-7) var(--space-5) var(--space-5);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  margin: 0;
+  padding: var(--space-6) var(--space-4) var(--space-4);
   text-align: center;
 }
 

@@ -234,7 +234,7 @@ watch(
       <!-- 1. 首页活动轮播 / 滚动消息条 -->
       <HomeBanner v-if="home.banner.enabled && home.banner.items.length" :banner="home.banner" />
 
-      <!-- 2. 首屏：桌面端与下方主栏/336px 侧栏严格对齐；移动端单列 + 紧凑地理信息条 -->
+      <!-- 2. 首屏：桌面端与下方主栏/336px 侧栏严格对齐；移动端垂直堆叠完整展示卡 -->
       <section class="hero-section">
         <div v-if="home.viewerStatus.role === 'guest'" class="glass-hero hero-primary">
           <p class="eyebrow">欢迎回家 · {{ home.profile.siteName }}</p>
@@ -346,15 +346,6 @@ watch(
             </nav>
           </div>
         </aside>
-
-        <!-- 移动端 / 平板端紧凑地理信息条，避免首屏臃肿 -->
-        <p class="hero-geo-strip" aria-label="学校概况">
-          <span>1958 建校</span>
-          <span class="hero-geo-strip__dot" aria-hidden="true">·</span>
-          <span>广东韶关</span>
-          <span class="hero-geo-strip__dot" aria-hidden="true">·</span>
-          <span>丹霞山 世界自然遗产</span>
-        </p>
       </section>
 
       <!-- 3. 全站系统公告（所有角色可见） -->
@@ -646,11 +637,11 @@ watch(
   padding-block: var(--space-4);
 }
 
-/* ---- 首屏品牌区（桌面双栏严格对齐下方主栏 + 336px 侧栏） ---- */
+/* ---- 首屏品牌区（桌面双栏严格对齐下方主栏 + 336px 侧栏，手机端垂直堆叠同款卡片） ---- */
 .hero-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
   padding-block: var(--space-4) var(--space-6);
 }
 
@@ -666,7 +657,7 @@ watch(
 }
 
 .hero-showcase {
-  display: none;
+  display: block;
   min-width: 0;
 }
 
@@ -885,30 +876,10 @@ watch(
   transition: border-color 0.2s, color 0.2s, transform 0.25s var(--ease-out);
 }
 
-.hero-geo-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--paper);
-  color: var(--ink2);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-}
-
-.hero-geo-strip__dot {
-  color: var(--ochre);
-}
-
 .reveal-ready {
   opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 560ms var(--ease-out), transform 560ms var(--ease-out);
+  transform: translateY(20px);
+  transition: opacity 640ms var(--ease-out), transform 640ms var(--ease-out);
 }
 
 .reveal-ready.is-visible {
@@ -1281,6 +1252,7 @@ watch(
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--sh1);
+  transition: border-color 280ms var(--ease-out), box-shadow 320ms var(--ease-out), transform 320ms var(--ease-out);
 }
 
 .aside-card__head {
@@ -1469,6 +1441,11 @@ watch(
     box-shadow: var(--sh2);
   }
 
+  .aside-card:hover {
+    border-color: var(--line2);
+    box-shadow: 0 12px 28px -16px rgba(70, 45, 25, 0.2);
+  }
+
   .hero-badge__link:hover {
     color: var(--accent-d);
   }
@@ -1484,6 +1461,10 @@ watch(
   .photo-tile:hover,
   .hero-mosaic__tile:hover {
     transform: translateY(-4px);
+  }
+
+  .aside-card:hover {
+    transform: translateY(-2px);
   }
 
   .hero-mosaic__tile:hover .hero-mosaic__img {
@@ -1505,6 +1486,14 @@ watch(
 @media (max-width: 380px) {
   .glass-hero {
     padding: 24px 16px;
+  }
+
+  .hero-badge {
+    padding: 20px 16px;
+  }
+
+  .hero-geo {
+    gap: 8px;
   }
 }
 
@@ -1560,14 +1549,6 @@ watch(
     gap: 32px;
     align-items: stretch;
     padding-block: var(--space-6) var(--space-7);
-  }
-
-  .hero-showcase {
-    display: block;
-  }
-
-  .hero-geo-strip {
-    display: none;
   }
 
   .home-layout {

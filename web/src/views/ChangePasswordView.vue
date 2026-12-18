@@ -43,7 +43,7 @@ async function logout() {
 </script>
 
 <template>
-  <TopBar title="修改密码" />
+  <TopBar title="修改密码" max-width="480px" />
   <div class="auth-page">
     <p class="auth-page__notice" :class="{ 'auth-page__notice--warn': forced }">
       {{ forced ? '当前是临时密码，请先设置自己的密码再继续使用。' : '修改后，其他设备上的登录会退出。' }}
