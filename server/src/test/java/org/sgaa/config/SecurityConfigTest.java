@@ -8,9 +8,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,6 +39,8 @@ import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
 import org.sgaa.common.GlobalExceptionHandler;
 import org.sgaa.common.context.OperatorContext;
+import org.sgaa.common.file.AdminImageController;
+import org.sgaa.common.file.ImageUploadService;
 import org.sgaa.member.controller.AdminMemberController;
 import org.sgaa.member.dto.AdminMemberDto;
 import org.sgaa.member.security.MemberPrincipal;
@@ -53,11 +57,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -78,8 +84,13 @@ class SecurityConfigTest {
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, SecurityErrorWriter.class, GlobalExceptionHandler.class, RefreshCookies.class,
-        AdminAuthController.class, AdminMemberController.class, ProbeController.class})
+        AdminAuthController.class, AdminMemberController.class, AdminImageController.class, ProbeController.class})
     static class TestConfig {
+        @Bean
+        ImageUploadService imageUploadService() {
+            return mock(ImageUploadService.class);
+        }
+
         @Bean
         JsonMapper jsonMapper() {
             return JsonMapper.builder().build();
@@ -174,11 +185,14 @@ class SecurityConfigTest {
     @Autowired
     private AdminMemberService adminMemberService;
 
+    @Autowired
+    private ImageUploadService images;
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        reset(adminPrincipals, memberPrincipals, adminAuthService, captchaService, adminMemberService);
+        reset(images, adminPrincipals, memberPrincipals, adminAuthService, captchaService, adminMemberService);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
     }
 
@@ -206,6 +220,27 @@ class SecurityConfigTest {
                         .content("{\"captchaId\":\"" + "c".repeat(32) + "\",\"x\":120,\"track\":[[0,0],[200,60],[420,120]]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.captchaToken").value("d".repeat(32)));
+    }
+
+    private static MockMultipartHttpServletRequestBuilder imageRequest(String purpose) {
+        return multipart("/api/admin/files/images").file(new MockMultipartFile("file", "demo.png", "image/png", new byte[]{1}))
+                .param("bizType", purpose).contextPath("/api")
+                .header("X-Requested-With", "XMLHttpRequest").header("Sec-Fetch-Site", "same-origin");
+    }
+
+    @Test
+    void imageUploadRequiresEditPermissionForTheSelectedPurpose() throws Exception {
+        mvc.perform(imageRequest("photo")).andExpect(status().isUnauthorized());
+        adminLoads(admin(false, "photo:view", "article:edit"));
+        String token = adminToken();
+        for (String purpose : new String[]{"photo", "event_cover", "site", "avatar", "../article_content"}) {
+            mvc.perform(imageRequest(purpose).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40300));
+        }
+        verifyNoInteractions(images);
+        mvc.perform(imageRequest("article_content")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        verify(images).upload(eq("article_content"), any());
     }
 
     @Test

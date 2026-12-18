@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 文件存储。开发期用 {@link LocalFileStorage}（服务器本地目录，Nginx 提供访问），正式环境换成 COS 实现（M5），
+ * 文件存储。本机和备案前可用 {@link LocalFileStorage}，各环境最终使用 {@link CosFileStorage}。
  * 业务代码只依赖这个接口（docs/spec/PHASE1_REQUIREMENTS.md 4.4 节“为迁移做的设计要求”）。
  *
  * <p>路径一律由 {@link StoragePaths#newPath} 生成；访问地址一律由 {@link #publicUrl} 返回，前端不拼接。
