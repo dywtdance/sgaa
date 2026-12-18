@@ -53,6 +53,7 @@ public class SecurityConfig {
     static final String[] MEMBER_PUBLIC = {
         "/health", "/actuator/health", "/actuator/health/**", "/error",
         "/share/**",
+        "/photos", "/photos/**",
         // 微信服务器的回调（地址校验与推送），靠签名而不是登录态（wechat.service.WechatInboundService）
         "/wechat/callback",
         "/auth/captcha", "/auth/captcha/check", "/auth/email-code",

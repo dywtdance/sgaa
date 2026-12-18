@@ -25,7 +25,7 @@ const router = createRouter({
       meta: { title: '组件样例' },
     }] : []),
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { tabbar: true } },
-    { path: '/photos', name: 'photos', component: placeholder, meta: { title: '照片', tabbar: true } },
+    { path: '/photos', name: 'photos', component: () => import('@/views/PhotosView.vue'), meta: { title: '照片', tabbar: true } },
     { path: '/articles', name: 'articles', component: placeholder, meta: { title: '文章', tabbar: true } },
     { path: '/events', name: 'events', component: placeholder, meta: { title: '活动', tabbar: true } },
     { path: '/me', name: 'me', component: () => import('@/views/MeView.vue'), meta: { title: '我的', tabbar: true } },
