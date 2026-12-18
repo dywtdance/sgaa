@@ -2,6 +2,8 @@ package org.sgaa.member.emailcode;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.sgaa.auth.captcha.CaptchaService;
 import org.sgaa.auth.token.TokenHashes;
@@ -60,6 +62,30 @@ public class EmailCodeService {
      */
     public MemberAuthDto.EmailCodeSent send(EmailCodePurpose purpose, String email, String captchaToken, String ip,
             Long memberId) {
+        PreparedSend prepared = prepareSend(email, captchaToken, ip);
+        deliver(purpose, prepared, memberId);
+        return sentResponse();
+    }
+
+    /**
+     * 找回密码等仅限已验证账号的场景：先校验邮箱格式、滑块凭证和冷却/频率限制，再通过 {@code recipientResolver}
+     * 解析目标会员 ID；返回空时不生成验证码也不发信，但仍返回相同的 {@link MemberAuthDto.EmailCodeSent} 并计入冷却与频控，
+     * 避免接口被用来探测某个邮箱是否已注册或已验证。
+     */
+    public MemberAuthDto.EmailCodeSent sendIfEligible(EmailCodePurpose purpose, String email, String captchaToken,
+            String ip, Supplier<Optional<Long>> recipientResolver) {
+        PreparedSend prepared = prepareSend(email, captchaToken, ip);
+        Optional<Long> recipient = recipientResolver.get();
+        if (recipient.isEmpty()) {
+            log.info("跳过发送邮箱验证码：目标不满足条件 purpose={} email={} ip={}",
+                    purpose.key(), LogMasks.email(prepared.address()), ip);
+            return sentResponse();
+        }
+        deliver(purpose, prepared, recipient.get());
+        return sentResponse();
+    }
+
+    private PreparedSend prepareSend(String email, String captchaToken, String ip) {
         String error = MemberProfileRules.checkEmail(email);
         if (error != null) {
             throw BizException.badRequest(error);
@@ -81,20 +107,31 @@ public class EmailCodeService {
             log.info("邮箱验证码次数已达上限 email={}", LogMasks.email(address));
             throw new BizException(ErrorCode.TOO_MANY_REQUESTS, "这个邮箱获取验证码的次数太多，请明天再试");
         }
+        return new PreparedSend(address, emailHash, cooldownKey);
+    }
 
+    private void deliver(EmailCodePurpose purpose, PreparedSend prepared, Long memberId) {
         String code = EmailCodeRules.newCode(RANDOM);
-        String codeKey = codeKey(purpose, emailHash);
+        String codeKey = codeKey(purpose, prepared.emailHash());
         store.save(codeKey, code, TTL);
         try {
-            mailService.sendVerificationCode(address, code, purpose.action(), TTL, memberId);
+            mailService.sendVerificationCode(prepared.address(), code, purpose.action(), purpose.ignoreHint(),
+                    purpose.templateCode(), TTL, memberId);
         } catch (RuntimeException e) {
             // 没发出去：验证码作废，冷却也撤掉，用户可以马上重试
             store.delete(codeKey);
-            store.delete(cooldownKey);
+            store.delete(prepared.cooldownKey());
             throw e;
         }
-        log.info("已发送邮箱验证码 purpose={} email={} memberId={}", purpose.key(), LogMasks.email(address), memberId);
+        log.info("已发送邮箱验证码 purpose={} email={} memberId={}",
+                purpose.key(), LogMasks.email(prepared.address()), memberId);
+    }
+
+    private static MemberAuthDto.EmailCodeSent sentResponse() {
         return new MemberAuthDto.EmailCodeSent(COOLDOWN.toSeconds(), TTL.toSeconds());
+    }
+
+    private record PreparedSend(String address, String emailHash, String cooldownKey) {
     }
 
     /**
@@ -102,10 +139,27 @@ public class EmailCodeService {
      * 业务数据写好后调用 {@link #consume} 作废，这样提交时别处出错（如登录名被占用）改完还能接着用同一个验证码。
      */
     public void verify(EmailCodePurpose purpose, String email, String code) {
+        String trimmed = requireWellFormed(code);
+        handleCheckResult(email, store.check(codeKey(purpose, emailHash(email)), trimmed, EmailCodeRules.MAX_FAILURES));
+    }
+
+    /**
+     * 核对并在通过时原子作废验证码，不通过时抛出 {@link ErrorCode#EMAIL_CODE_INVALID}。
+     * 用于找回密码等一次提交即完成的场景，保证并发提交同一验证码只有一个能通过。
+     */
+    public void verifyAndConsume(EmailCodePurpose purpose, String email, String code) {
+        String trimmed = requireWellFormed(code);
+        handleCheckResult(email, store.checkAndDelete(codeKey(purpose, emailHash(email)), trimmed, EmailCodeRules.MAX_FAILURES));
+    }
+
+    private static String requireWellFormed(String code) {
         if (!EmailCodeRules.isWellFormed(code)) {
             throw new BizException(ErrorCode.EMAIL_CODE_INVALID, "请输入邮箱收到的 " + EmailCodeRules.LENGTH + " 位验证码");
         }
-        long r = store.check(codeKey(purpose, emailHash(email)), code.trim(), EmailCodeRules.MAX_FAILURES);
+        return code.trim();
+    }
+
+    private static void handleCheckResult(String email, long r) {
         if (r == EmailCodeStore.MISSING) {
             throw new BizException(ErrorCode.EMAIL_CODE_INVALID, "邮箱验证码已失效，请重新获取");
         }

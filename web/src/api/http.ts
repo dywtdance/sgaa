@@ -33,13 +33,21 @@ export const ErrorCodes = {
   PASSWORD_CHANGE_REQUIRED: 40303,
   CAPTCHA_INVALID: 40002,
   LOGIN_FAILED: 40004,
+  EMAIL_CODE_INVALID: 40006,
   TOO_MANY_REQUESTS: 42900,
 } as const
 
 const API_BASE = '/api'
 const REFRESH_PATH = '/auth/refresh'
 /** 这些接口返回 401 时不再尝试刷新 */
-const NO_RETRY = new Set([REFRESH_PATH, '/auth/login', '/auth/logout', '/auth/apply'])
+const NO_RETRY = new Set([
+  REFRESH_PATH,
+  '/auth/login',
+  '/auth/logout',
+  '/auth/apply',
+  '/auth/password-reset/email-code',
+  '/auth/password-reset',
+])
 const BASE_HEADERS = { 'X-Requested-With': 'XMLHttpRequest' }
 
 let accessToken: string | null = null

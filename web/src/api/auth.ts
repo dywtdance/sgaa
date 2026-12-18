@@ -58,6 +58,14 @@ export interface EmailCodeSent {
   expiresIn: number
 }
 
+export interface ResetPasswordForm {
+  /** 已验证的会员邮箱 */
+  email: string
+  /** 邮箱收到的 6 位验证码（一次有效） */
+  emailCode: string
+  newPassword: string
+}
+
 export interface ApplyForm extends ProfileForm {
   /** 可选：已拿到微信身份（如在微信内打开网站）时随申请一起绑定；不传则只建网站账号 */
   wechatTicket?: string
@@ -83,6 +91,8 @@ export interface Application extends ProfileForm {
 
 export const authApi = {
   emailCode: (form: EmailCodeForm) => http.post<EmailCodeSent>('/auth/email-code', form),
+  passwordResetEmailCode: (form: EmailCodeForm) => http.post<EmailCodeSent>('/auth/password-reset/email-code', form),
+  resetPassword: (form: ResetPasswordForm) => http.post<void>('/auth/password-reset', form),
   login: (form: LoginForm) => http.post<TokenResponse>('/auth/login', form),
   apply: (form: ApplyForm) => http.post<TokenResponse>('/auth/apply', form),
   logout: () => http.post<void>('/auth/logout'),

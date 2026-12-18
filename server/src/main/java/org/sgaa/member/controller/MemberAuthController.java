@@ -36,7 +36,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 前台登录态与认证申请（/api/auth）。captcha、captcha/check、email-code、login、refresh、logout、apply 不需要登录（config.SecurityConfig），
+ * 前台登录态、找回密码与认证申请（/api/auth）。captcha、captcha/check、email-code、password-reset/email-code、
+ * password-reset、login、refresh、logout、apply 不需要登录（config.SecurityConfig），
  * me、password 需要；临时密码改密前也能访问 me、password、logout。
  */
 @RestController
@@ -79,6 +80,33 @@ public class MemberAuthController {
         MemberAuthDto.EmailCodeSent sent = emailCodeService.send(EmailCodePurpose.BIND, body.email(), body.captchaToken(),
                 ClientInfo.of(request).ip(), principal == null ? null : principal.id());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(sent));
+    }
+
+    /**
+     * 找回密码时获取邮箱验证码。只向已验证的会员邮箱发信，但无论邮箱是否注册均返回相同结果与冷却时间，
+     * 避免探测账号；要先过拼图滑块，并遵守冷却与频率限制。
+     */
+    @PostMapping("/password-reset/email-code")
+    public ResponseEntity<ApiResponse<MemberAuthDto.EmailCodeSent>> passwordResetEmailCode(
+            @Valid @RequestBody MemberAuthDto.EmailCodeRequest body, HttpServletRequest request) {
+        SameOriginGuard.check(request);
+        MemberAuthDto.EmailCodeSent sent = authService.sendPasswordResetCode(body, ClientInfo.of(request));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(sent));
+    }
+
+    /**
+     * 通过邮箱验证码重置密码。成功后作废该会员在全部设备上的 refresh token 并清除当前浏览器的 Cookie，
+     * 需使用新密码重新登录。
+     */
+    @PostMapping("/password-reset")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody MemberAuthDto.ResetPasswordRequest body,
+            HttpServletRequest request) {
+        SameOriginGuard.check(request);
+        authService.resetPassword(body, ClientInfo.of(request));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookies.expire(REALM).toString())
+                .body(ApiResponse.ok());
     }
 
     @PostMapping("/login")

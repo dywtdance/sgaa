@@ -71,10 +71,34 @@ async function submit() {
         <Button block type="primary" native-type="submit" :loading="submitting">登录</Button>
       </div>
     </Form>
-    <p class="auth-page__hint">
-      还不是认证会员？<RouterLink to="/apply">申请校友认证</RouterLink>
+    <div class="login-links">
+      <RouterLink to="/forgot-password">忘记密码</RouterLink>
+      <span class="login-links__sep" aria-hidden="true">/</span>
+      <RouterLink to="/apply">申请校友认证</RouterLink>
+    </div>
+    <p class="auth-page__hint auth-page__hint--muted">
+      未验证邮箱或无法收到验证码时，请联系秘书处重置；微信扫码找回即将开放。
     </p>
-    <p class="auth-page__hint auth-page__hint--muted">忘记密码请联系秘书处重置；微信扫码找回即将开放。</p>
     <SliderCaptcha ref="captchaRef" />
   </div>
 </template>
+
+<style scoped>
+.login-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4) 0;
+  font-size: var(--fs-sm);
+}
+
+.login-links a {
+  padding: 0 var(--space-2);
+}
+
+.login-links__sep {
+  color: var(--line2);
+  user-select: none;
+}
+</style>
