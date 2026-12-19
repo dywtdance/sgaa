@@ -62,10 +62,16 @@ export const useAuthStore = defineStore('auth', () => {
     await signIn(await authApi.changePassword(form))
   }
 
+  function setAvatarUrl(url: string | null): void {
+    if (me.value) {
+      me.value = { ...me.value, avatarUrl: url }
+    }
+  }
+
   function clear(): void {
     setAccessToken(null)
     me.value = null
   }
 
-  return { me, loggedIn, approved, init, loadMe, login, apply, logout, changePassword, clear }
+  return { me, loggedIn, approved, init, loadMe, login, apply, logout, changePassword, setAvatarUrl, clear }
 })

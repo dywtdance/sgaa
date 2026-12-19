@@ -23,6 +23,7 @@ export interface Me {
   mustChangePassword: boolean
   emailVerified: boolean
   wechatBound: boolean
+  avatarUrl: string | null
 }
 
 export interface LoginForm {

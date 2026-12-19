@@ -31,6 +31,7 @@ import org.sgaa.config.SecurityConfig;
 import org.sgaa.event.service.EventQueryService;
 import org.sgaa.interaction.service.GuestbookService;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.member.service.MemberPrincipalService;
 import org.sgaa.moderation.service.SensitiveWordService;
 import org.sgaa.photo.service.PhotoService;
@@ -81,7 +82,7 @@ class HomeApiTest {
     @Import({SecurityConfig.class, SecurityErrorWriter.class, GlobalExceptionHandler.class,
             HomeController.class, HomeService.class, HomeStatsCache.class, SiteSettingService.class,
             ArticleQueryService.class, ArticleContent.class, PhotoService.class,
-            EventQueryService.class, GuestbookService.class, SensitiveWordService.class})
+            EventQueryService.class, GuestbookService.class, SensitiveWordService.class, MemberAvatarResolver.class})
     static class Config {
         @Bean Clock clock() { return TestAuth.fixedClock(); }
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }

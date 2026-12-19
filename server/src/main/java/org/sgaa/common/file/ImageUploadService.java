@@ -3,6 +3,7 @@ package org.sgaa.common.file;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.sgaa.common.BizException;
 import org.sgaa.common.ErrorCode;
@@ -20,6 +21,10 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ImageUploadService {
 
+    public static final String BIZ_TYPE_AVATAR = "avatar";
+    public static final int AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+    public static final Set<String> AVATAR_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
+
     public record Result(long id, String url, String thumbUrl, int width, int height, long sizeBytes, String mimeType) {}
 
     private final FileStorage storage;
@@ -27,8 +32,17 @@ public class ImageUploadService {
     private final TransactionTemplate transactions;
 
     public Result upload(String bizType, MultipartFile file) {
+        return upload(bizType, file, null, ImageProcessor.DEFAULT_MAX_BYTES, ImageProcessor.DEFAULT_MIMES);
+    }
+
+    /** 会员头像上传：固定 bizType = avatar，限制为 JPEG/PNG/WebP 且不超过 5 MB，记录上传会员 ID。 */
+    public Result uploadMemberAvatar(long memberId, MultipartFile file) {
+        return upload(BIZ_TYPE_AVATAR, file, memberId, AVATAR_MAX_BYTES, AVATAR_MIMES);
+    }
+
+    private Result upload(String bizType, MultipartFile file, Long memberId, int maxBytes, Set<String> allowedMimes) {
         try {
-            return save(bizType, ImageProcessor.prepare(file));
+            return save(bizType, memberId, ImageProcessor.prepare(file, maxBytes, allowedMimes));
         } catch (IOException e) {
             var error = new BizException(ErrorCode.INTERNAL_ERROR, "图片保存失败，请稍后重试");
             error.initCause(e);
@@ -36,7 +50,7 @@ public class ImageUploadService {
         }
     }
 
-    private Result save(String bizType, ImageProcessor.Image image) throws IOException {
+    private Result save(String bizType, Long memberId, ImageProcessor.Image image) throws IOException {
         var today = LocalDate.now();
         String path = StoragePaths.newPath(bizType, image.mimeType(), today);
         String thumb = StoragePaths.newPath(bizType, "image/png", today);
@@ -44,6 +58,7 @@ public class ImageUploadService {
         String thumbUrl = storage.publicUrl(thumb);
         var row = new UploadFile();
         row.setBizType(bizType);
+        row.setMemberId(memberId);
         row.setStorageType(storage.type());
         row.setPath(path);
         row.setThumbPath(thumb);

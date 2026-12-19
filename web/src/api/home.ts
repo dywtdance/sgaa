@@ -70,6 +70,7 @@ export interface HomeGuestbookExcerpt {
   id: number
   categoryName: string | null
   authorName: string
+  authorAvatarUrl: string | null
   staff: boolean
   content: string
   commentCount: number

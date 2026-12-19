@@ -14,6 +14,7 @@ import { ApiError, ErrorCodes, errorMessage } from '@/api/http'
 import MemberGateSheet from '@/components/article/MemberGateSheet.vue'
 import ContentSkeleton from '@/components/ContentSkeleton.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import MemberAvatar from '@/components/MemberAvatar.vue'
 import SectionHeading from '@/components/SectionHeading.vue'
 import TopBar from '@/components/TopBar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -318,6 +319,7 @@ onBeforeUnmount(() => {
             :class="{ 'post--replying': replyTarget?.id === post.id }"
           >
             <header class="post__head">
+              <MemberAvatar :src="post.authorAvatarUrl" :name="post.authorName" :size="32" />
               <strong class="post__author">{{ post.authorName }}</strong>
               <span v-if="post.staff" class="mark">管理员</span>
               <span v-if="post.mine" class="mine">我</span>
@@ -344,6 +346,7 @@ onBeforeUnmount(() => {
               <ol class="reply-list">
                 <li v-for="reply in post.comments" :key="reply.id" class="reply">
                   <p class="reply__head">
+                    <MemberAvatar :src="reply.authorAvatarUrl" :name="reply.authorName" :size="24" />
                     <strong>{{ reply.authorName }}</strong>
                     <span v-if="reply.staff" class="mark">管理员</span>
                     <span v-if="reply.mine" class="mine">我</span>
@@ -538,8 +541,8 @@ onBeforeUnmount(() => {
 .reply__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 6px 8px;
   margin: 0;
   font-size: var(--fs-sm);
 }

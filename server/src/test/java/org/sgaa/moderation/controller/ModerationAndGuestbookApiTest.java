@@ -52,6 +52,7 @@ import org.sgaa.interaction.service.ArticleCommentService;
 import org.sgaa.interaction.service.GuestbookService;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.member.service.MemberPrincipalService;
 import org.sgaa.moderation.mapper.ModerationQueryMapper;
 import org.sgaa.moderation.mapper.SensitiveWordMapper;
@@ -210,7 +211,13 @@ class ModerationAndGuestbookApiTest {
         }
 
         @Bean
-        GuestbookService guestbookService(SqlSessionTemplate s, SensitiveWordService words) {
+        MemberAvatarResolver memberAvatarResolver(SqlSessionTemplate s, FileStorage storage) {
+            return new MemberAvatarResolver(s.getMapper(UploadFileMapper.class), storage);
+        }
+
+        @Bean
+        GuestbookService guestbookService(SqlSessionTemplate s, SensitiveWordService words,
+                MemberAvatarResolver avatarResolver) {
             return new GuestbookService(
                     s.getMapper(GuestbookPostMapper.class),
                     s.getMapper(GuestbookCounterMapper.class),
@@ -218,7 +225,8 @@ class ModerationAndGuestbookApiTest {
                     s.getMapper(CategoryMapper.class),
                     s.getMapper(MemberMapper.class),
                     s.getMapper(SysUserMapper.class),
-                    words);
+                    words,
+                    avatarResolver);
         }
 
         @Bean
@@ -235,14 +243,15 @@ class ModerationAndGuestbookApiTest {
 
         @Bean
         ArticleCommentService articleCommentService(ArticleQueryService query, SqlSessionTemplate s,
-                SensitiveWordService words) {
+                SensitiveWordService words, MemberAvatarResolver avatarResolver) {
             return new ArticleCommentService(
                     query,
                     s.getMapper(ArticleCounterMapper.class),
                     s.getMapper(CommentMapper.class),
                     s.getMapper(MemberMapper.class),
                     s.getMapper(SysUserMapper.class),
-                    words);
+                    words,
+                    avatarResolver);
         }
 
         @Bean

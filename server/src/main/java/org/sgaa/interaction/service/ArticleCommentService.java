@@ -18,6 +18,7 @@ import org.sgaa.interaction.rule.InteractionRules;
 import org.sgaa.member.entity.Member;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.service.MemberAuthService;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.moderation.service.SensitiveWordService;
 import org.sgaa.system.entity.SysUser;
 import org.sgaa.system.mapper.SysUserMapper;
@@ -54,6 +55,7 @@ public class ArticleCommentService {
     private final MemberMapper members;
     private final SysUserMapper sysUsers;
     private final SensitiveWordService sensitiveWords;
+    private final MemberAvatarResolver avatarResolver;
 
     /** 新的在前。 */
     public PageResult<CommentDto.Item> page(long articleId, Long viewerId, long page, long size) {
@@ -99,11 +101,28 @@ public class ArticleCommentService {
         }
         List<Long> authorIds = rows.stream().map(Comment::getMemberId).distinct().toList();
         Map<Long, String> names = new HashMap<>();
-        members.selectList(new LambdaQueryWrapper<Member>()
-                        .select(Member::getId, Member::getNickname, Member::getRealName, Member::getGradYear)
-                        .in(Member::getId, authorIds))
-                .forEach(m -> names.put(m.getId(), MemberAuthService.displayName(
-                        TextRules.isBlank(m.getNickname()) ? m.getRealName() : m.getNickname(), m.getGradYear())));
+        List<Member> memberRows = members.selectList(new LambdaQueryWrapper<Member>()
+                .select(Member::getId, Member::getNickname, Member::getRealName, Member::getGradYear,
+                        Member::getAvatarFileId)
+                .in(Member::getId, authorIds));
+        Set<Long> avatarFileIds = new HashSet<>();
+        for (Member m : memberRows) {
+            names.put(m.getId(), MemberAuthService.displayName(
+                    TextRules.isBlank(m.getNickname()) ? m.getRealName() : m.getNickname(), m.getGradYear()));
+            if (m.getAvatarFileId() != null) {
+                avatarFileIds.add(m.getAvatarFileId());
+            }
+        }
+        Map<Long, String> fileUrls = avatarResolver.resolveByFileIds(avatarFileIds);
+        Map<Long, String> avatars = new HashMap<>();
+        for (Member m : memberRows) {
+            if (m.getAvatarFileId() != null) {
+                String url = fileUrls.get(m.getAvatarFileId());
+                if (url != null) {
+                    avatars.put(m.getId(), url);
+                }
+            }
+        }
         Set<Long> staff = new HashSet<>();
         sysUsers.selectList(new LambdaQueryWrapper<SysUser>()
                         .select(SysUser::getMemberId)
@@ -111,7 +130,7 @@ public class ArticleCommentService {
                         .eq(SysUser::getStatus, SysConstants.STATUS_ENABLED))
                 .forEach(u -> staff.add(u.getMemberId()));
         return rows.stream().map(c -> new CommentDto.Item(c.getId(), names.getOrDefault(c.getMemberId(), "校友"),
-                staff.contains(c.getMemberId()), viewerId != null && viewerId.equals(c.getMemberId()),
-                c.getContent(), c.getCreateTime())).toList();
+                avatars.get(c.getMemberId()), staff.contains(c.getMemberId()),
+                viewerId != null && viewerId.equals(c.getMemberId()), c.getContent(), c.getCreateTime())).toList();
     }
 }

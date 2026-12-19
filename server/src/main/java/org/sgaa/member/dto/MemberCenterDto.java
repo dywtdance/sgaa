@@ -64,6 +64,7 @@ public final class MemberCenterDto {
             boolean emailVerified,
             String bio,
             boolean wechatBound,
-            String status) {
+            String status,
+            String avatarUrl) {
     }
 }

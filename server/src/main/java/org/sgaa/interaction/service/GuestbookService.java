@@ -22,6 +22,7 @@ import org.sgaa.interaction.rule.InteractionRules;
 import org.sgaa.member.entity.Member;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.service.MemberAuthService;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.moderation.service.SensitiveWordService;
 import org.sgaa.site.entity.Category;
 import org.sgaa.site.mapper.CategoryMapper;
@@ -62,6 +63,7 @@ public class GuestbookService {
     private final MemberMapper members;
     private final SysUserMapper sysUsers;
     private final SensitiveWordService sensitiveWords;
+    private final MemberAvatarResolver avatarResolver;
 
     /** 启用的留言板主题标签（category.scope = guestbook）。 */
     public List<GuestbookDto.CategoryItem> categories() {
@@ -228,6 +230,7 @@ public class GuestbookService {
                     p.getCategoryId(),
                     p.getCategoryId() == null ? null : categoryNames.get(p.getCategoryId()),
                     authors.names.getOrDefault(p.getMemberId(), "校友"),
+                    authors.avatars.get(p.getMemberId()),
                     authors.staff.contains(p.getMemberId()),
                     viewerId != null && viewerId.equals(p.getMemberId()),
                     p.getContent(),
@@ -241,6 +244,7 @@ public class GuestbookService {
         return new CommentDto.Item(
                 c.getId(),
                 authors.names.getOrDefault(c.getMemberId(), "校友"),
+                authors.avatars.get(c.getMemberId()),
                 authors.staff.contains(c.getMemberId()),
                 viewerId != null && viewerId.equals(c.getMemberId()),
                 c.getContent(),
@@ -249,23 +253,40 @@ public class GuestbookService {
 
     private AuthorInfo loadAuthors(List<Long> authorIds) {
         if (authorIds.isEmpty()) {
-            return new AuthorInfo(Map.of(), Set.of());
+            return new AuthorInfo(Map.of(), Map.of(), Set.of());
         }
         Map<Long, String> names = new HashMap<>();
-        members.selectList(new LambdaQueryWrapper<Member>()
-                        .select(Member::getId, Member::getNickname, Member::getRealName, Member::getGradYear)
-                        .in(Member::getId, authorIds))
-                .forEach(m -> names.put(m.getId(), MemberAuthService.displayName(
-                        TextRules.isBlank(m.getNickname()) ? m.getRealName() : m.getNickname(), m.getGradYear())));
+        List<Member> memberRows = members.selectList(new LambdaQueryWrapper<Member>()
+                .select(Member::getId, Member::getNickname, Member::getRealName, Member::getGradYear,
+                        Member::getAvatarFileId)
+                .in(Member::getId, authorIds));
+        Set<Long> avatarFileIds = new HashSet<>();
+        for (Member m : memberRows) {
+            names.put(m.getId(), MemberAuthService.displayName(
+                    TextRules.isBlank(m.getNickname()) ? m.getRealName() : m.getNickname(), m.getGradYear()));
+            if (m.getAvatarFileId() != null) {
+                avatarFileIds.add(m.getAvatarFileId());
+            }
+        }
+        Map<Long, String> fileUrls = avatarResolver.resolveByFileIds(avatarFileIds);
+        Map<Long, String> avatars = new HashMap<>();
+        for (Member m : memberRows) {
+            if (m.getAvatarFileId() != null) {
+                String url = fileUrls.get(m.getAvatarFileId());
+                if (url != null) {
+                    avatars.put(m.getId(), url);
+                }
+            }
+        }
         Set<Long> staff = new HashSet<>();
         sysUsers.selectList(new LambdaQueryWrapper<SysUser>()
                         .select(SysUser::getMemberId)
                         .in(SysUser::getMemberId, authorIds)
                         .eq(SysUser::getStatus, SysConstants.STATUS_ENABLED))
                 .forEach(u -> staff.add(u.getMemberId()));
-        return new AuthorInfo(names, staff);
+        return new AuthorInfo(names, avatars, staff);
     }
 
-    private record AuthorInfo(Map<Long, String> names, Set<Long> staff) {
+    private record AuthorInfo(Map<Long, String> names, Map<Long, String> avatars, Set<Long> staff) {
     }
 }

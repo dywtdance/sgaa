@@ -63,6 +63,7 @@ import org.sgaa.interaction.mapper.CommentMapper;
 import org.sgaa.interaction.service.ArticleCommentService;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.member.service.MemberPrincipalService;
 import org.sgaa.moderation.mapper.SensitiveWordMapper;
 import org.sgaa.moderation.service.SensitiveWordService;
@@ -248,10 +249,12 @@ class ArticleApiTest {
         }
 
         @Bean
-        ArticleCommentService articleCommentService(ArticleQueryService query, SqlSessionTemplate s) {
+        ArticleCommentService articleCommentService(ArticleQueryService query, SqlSessionTemplate s,
+                FileStorage storage) {
             return new ArticleCommentService(query, s.getMapper(ArticleCounterMapper.class),
                     s.getMapper(CommentMapper.class), s.getMapper(MemberMapper.class), s.getMapper(SysUserMapper.class),
-                    new SensitiveWordService(s.getMapper(SensitiveWordMapper.class)));
+                    new SensitiveWordService(s.getMapper(SensitiveWordMapper.class)),
+                    new MemberAvatarResolver(s.getMapper(UploadFileMapper.class), storage));
         }
     }
 

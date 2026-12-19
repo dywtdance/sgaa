@@ -35,7 +35,7 @@ public final class MemberAuthDto {
      */
     public record Me(long id, String username, String nickname, String displayName, String realName, int gradYear,
             String major, String status, String rejectReason, boolean mustChangePassword, boolean emailVerified,
-            boolean wechatBound) {
+            boolean wechatBound, String avatarUrl) {
     }
 
     /**
