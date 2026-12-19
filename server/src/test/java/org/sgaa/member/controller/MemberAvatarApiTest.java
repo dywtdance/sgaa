@@ -4,11 +4,15 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.spy;
@@ -28,9 +32,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -217,8 +224,13 @@ class MemberAvatarApiTest {
 
         @Bean
         FileStorage fileStorage(Path uploadRoot) {
-            return new LocalFileStorage(new StorageProperties("local",
-                    new StorageProperties.Local(uploadRoot.toString(), "/uploads"), null));
+            return spy(new LocalFileStorage(new StorageProperties("local",
+                    new StorageProperties.Local(uploadRoot.toString(), "/uploads"), null)));
+        }
+
+        @Bean
+        RedisCounter redisCounter() {
+            return mock(RedisCounter.class);
         }
 
         @Bean
@@ -232,8 +244,9 @@ class MemberAvatarApiTest {
         }
 
         @Bean
-        MemberAvatarService memberAvatarService(MemberMapper members, ImageUploadService uploads) {
-            return new MemberAvatarService(members, uploads, TestAuth.fixedClock());
+        MemberAvatarService memberAvatarService(MemberMapper members, UploadFileMapper uploadFiles,
+                FileStorage storage, ImageUploadService uploads, RedisCounter counter) {
+            return new MemberAvatarService(members, uploadFiles, storage, uploads, counter, TestAuth.fixedClock());
         }
 
         @Bean
@@ -318,11 +331,16 @@ class MemberAvatarApiTest {
     @Autowired
     private UploadFileMapper uploadFiles;
     @Autowired
+    private FileStorage fileStorage;
+    @Autowired
+    private RedisCounter redisCounter;
+    @Autowired
     private Path uploadRoot;
     @Autowired
     private SqlSessionTemplate session;
 
     private MockMvc mvc;
+    private Map<String, Long> rateCounts;
     private long aliceId;
     private long bobId;
     private long pendingId;
@@ -330,7 +348,12 @@ class MemberAvatarApiTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        reset(memberPrincipals, uploadFiles);
+        reset(memberPrincipals, uploadFiles, fileStorage, redisCounter);
+        rateCounts = new HashMap<>();
+        when(redisCounter.increment(anyString(), any(Duration.class))).thenAnswer(inv -> {
+            String key = inv.getArgument(0);
+            return rateCounts.merge(key, 1L, Long::sum);
+        });
         var jdbc = new JdbcTemplate(dataSource);
         List<String> tables = List.of("member", "member_wechat", "upload_file", "category", "site_setting",
                 "article", "article_like", "article_favorite", "event", "event_registration",
@@ -363,13 +386,15 @@ class MemberAvatarApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
 
-        // 上传 PNG 头像
-        MockMultipartFile png = new MockMultipartFile("file", "avatar.png", "image/png", picture("png", 160, 160));
-        mvc.perform(api(multipart("/api/me/avatar").file(png)).header("Authorization", aliceBearer))
+        // 上传 JPEG 头像（原图 .jpg，480px 缩略图 .png；接口应优先返回缩略图地址）
+        MockMultipartFile jpgUpload = new MockMultipartFile("file", "avatar.jpg", "image/jpeg",
+                picture("jpeg", 600, 600));
+        String uploadResp = mvc.perform(api(multipart("/api/me/avatar").file(jpgUpload)).header("Authorization", aliceBearer))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.data.avatarFileId").isNumber())
-                .andExpect(jsonPath("$.data.avatarUrl", startsWith("/uploads/avatar/")));
+                .andExpect(jsonPath("$.data.avatarUrl", startsWith("/uploads/avatar/")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         Member aliceAfter = members.selectById(aliceId);
         assertNotNull(aliceAfter.getAvatarFileId());
@@ -378,18 +403,21 @@ class MemberAvatarApiTest {
         assertNotNull(firstFile);
         assertEquals("avatar", firstFile.getBizType());
         assertEquals(aliceId, firstFile.getMemberId());
+        assertNotNull(firstFile.getThumbPath());
         assertTrue(Files.exists(uploadRoot.resolve(firstFile.getPath())));
-        String expectedUrl = "/uploads/" + firstFile.getPath();
+        assertTrue(Files.exists(uploadRoot.resolve(firstFile.getThumbPath())));
+        String expectedThumbUrl = "/uploads/" + firstFile.getThumbPath();
+        assertTrue(uploadResp.contains(expectedThumbUrl), "上传返回应优先使用 480px 缩略图地址");
 
-        // /api/auth/me 与 /api/me/profile 均返回解析后的 avatarUrl
+        // /api/auth/me 与 /api/me/profile 均返回解析后的缩略图 avatarUrl
         mvc.perform(api(get("/api/auth/me")).header("Authorization", aliceBearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUrl").value(expectedUrl));
+                .andExpect(jsonPath("$.data.avatarUrl").value(expectedThumbUrl));
         mvc.perform(api(get("/api/me/profile")).header("Authorization", aliceBearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUrl").value(expectedUrl));
+                .andExpect(jsonPath("$.data.avatarUrl").value(expectedThumbUrl));
 
-        // 更换 WebP 头像，持久化更新为新文件 ID
+        // 更换 WebP 头像：更新为新文件 ID，同时 best-effort 清理旧头像存储文件与数据库记录
         byte[] webpBytes = Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvA4AAAAdQm872o/+BiOh/AAA=");
         MockMultipartFile webp = new MockMultipartFile("file", "avatar2.webp", "image/webp", webpBytes);
         mvc.perform(api(multipart("/api/me/avatar").file(webp)).header("Authorization", aliceBearer))
@@ -398,7 +426,16 @@ class MemberAvatarApiTest {
 
         Member aliceReplaced = members.selectById(aliceId);
         assertNotNull(aliceReplaced.getAvatarFileId());
-        assertNotEquals(firstFileId, aliceReplaced.getAvatarFileId());
+        long secondFileId = aliceReplaced.getAvatarFileId();
+        assertNotEquals(firstFileId, secondFileId);
+        assertNull(uploadFiles.selectById(firstFileId));
+        assertFalse(Files.exists(uploadRoot.resolve(firstFile.getPath())));
+        assertFalse(Files.exists(uploadRoot.resolve(firstFile.getThumbPath())));
+
+        UploadFile secondFile = uploadFiles.selectById(secondFileId);
+        assertNotNull(secondFile);
+        assertTrue(Files.exists(uploadRoot.resolve(secondFile.getPath())));
+        assertTrue(Files.exists(uploadRoot.resolve(secondFile.getThumbPath())));
 
         // 待审核会员（已登录且未停用）也可以上传头像
         String pendingBearer = bearerFor(pendingId, "pending");
@@ -408,12 +445,15 @@ class MemberAvatarApiTest {
                 .andExpect(jsonPath("$.data.avatarUrl", startsWith("/uploads/avatar/")));
         assertNotNull(members.selectById(pendingId).getAvatarFileId());
 
-        // 删除恢复默认头像
+        // 删除恢复默认头像：置空 avatar_file_id 并清理旧头像存储文件与数据库记录
         mvc.perform(api(delete("/api/me/avatar")).header("Authorization", aliceBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarFileId").value(nullValue()))
                 .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
         assertNull(members.selectById(aliceId).getAvatarFileId());
+        assertNull(uploadFiles.selectById(secondFileId));
+        assertFalse(Files.exists(uploadRoot.resolve(secondFile.getPath())));
+        assertFalse(Files.exists(uploadRoot.resolve(secondFile.getThumbPath())));
         mvc.perform(api(get("/api/auth/me")).header("Authorization", aliceBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
@@ -491,7 +531,7 @@ class MemberAvatarApiTest {
         mvc.perform(api(multipart("/api/me/avatar").file(png)).header("Authorization", aliceBearer))
                 .andExpect(status().isOk());
         UploadFile aliceFile = uploadFiles.selectById(members.selectById(aliceId).getAvatarFileId());
-        String aliceUrl = "/uploads/" + aliceFile.getPath();
+        String aliceUrl = "/uploads/" + aliceFile.getThumbPath();
 
         // 造留言板主留言（Alice）+ 回复（Bob、Alice）
         GuestbookPostMapper postMapper = session.getMapper(GuestbookPostMapper.class);
@@ -576,6 +616,117 @@ class MemberAvatarApiTest {
                 .andExpect(jsonPath("$.data.records[0].authorAvatarUrl").value(aliceUrl))
                 .andExpect(jsonPath("$.data.records[1].authorAvatarUrl").value(nullValue()));
         verify(uploadFiles, times(1)).selectByIds(anyCollection());
+    }
+
+    @Test
+    void fallsBackToOriginalPathWhenThumbMissingAndIgnoresNonAvatarFiles() throws Exception {
+        String aliceBearer = bearerFor(aliceId, "approved");
+
+        // 1) avatar 记录缺少 thumbPath 时回退到原图 path
+        UploadFile avatarNoThumb = new UploadFile();
+        avatarNoThumb.setStorageType("local");
+        avatarNoThumb.setBizType("avatar");
+        avatarNoThumb.setMemberId(aliceId);
+        avatarNoThumb.setPath("avatar/2026/12/legacy.jpg");
+        avatarNoThumb.setThumbPath(null);
+        avatarNoThumb.setOriginalName("legacy.jpg");
+        avatarNoThumb.setMimeType("image/jpeg");
+        avatarNoThumb.setSizeBytes(123L);
+        uploadFiles.insert(avatarNoThumb);
+
+        Member patch = new Member();
+        patch.setId(aliceId);
+        patch.setAvatarFileId(avatarNoThumb.getId());
+        members.updateById(patch);
+
+        mvc.perform(api(get("/api/auth/me")).header("Authorization", aliceBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value("/uploads/avatar/2026/12/legacy.jpg"));
+
+        // 2) 非 avatar 用途（如 photo）的文件必须被忽略并返回 null，且后续更换头像不能误删该非 avatar 记录
+        UploadFile photoFile = new UploadFile();
+        photoFile.setStorageType("local");
+        photoFile.setBizType("photo");
+        photoFile.setPath("photo/2026/12/campus.jpg");
+        photoFile.setThumbPath("photo/2026/12/campus_thumb.png");
+        photoFile.setOriginalName("campus.jpg");
+        photoFile.setMimeType("image/jpeg");
+        photoFile.setSizeBytes(456L);
+        uploadFiles.insert(photoFile);
+
+        patch.setAvatarFileId(photoFile.getId());
+        members.updateById(patch);
+
+        mvc.perform(api(get("/api/auth/me")).header("Authorization", aliceBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
+        mvc.perform(api(get("/api/me/profile")).header("Authorization", aliceBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
+
+        MockMultipartFile png = new MockMultipartFile("file", "new.png", "image/png", picture("png", 80, 80));
+        mvc.perform(api(multipart("/api/me/avatar").file(png)).header("Authorization", aliceBearer))
+                .andExpect(status().isOk());
+        assertNotNull(uploadFiles.selectById(photoFile.getId()), "非 avatar 用途文件不得被头像清理逻辑误删");
+    }
+
+    @Test
+    void rateLimitsAvatarUploadsPerMember() throws Exception {
+        String aliceBearer = bearerFor(aliceId, "approved");
+        String bobBearer = bearerFor(bobId, "approved");
+        byte[] pngBytes = picture("png", 64, 64);
+
+        for (int i = 0; i < 5; i++) {
+            MockMultipartFile f = new MockMultipartFile("file", "a" + i + ".png", "image/png", pngBytes);
+            mvc.perform(api(multipart("/api/me/avatar").file(f)).header("Authorization", aliceBearer))
+                    .andExpect(status().isOk());
+        }
+        Long fifthFileId = members.selectById(aliceId).getAvatarFileId();
+        assertNotNull(fifthFileId);
+
+        // 第 6 次触发每分钟 5 次限流（429 / 42900），不更改头像
+        MockMultipartFile sixth = new MockMultipartFile("file", "a6.png", "image/png", pngBytes);
+        mvc.perform(api(multipart("/api/me/avatar").file(sixth)).header("Authorization", aliceBearer))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(42900))
+                .andExpect(jsonPath("$.message").value("更换头像过于频繁，请稍后再试"));
+        assertEquals(fifthFileId, members.selectById(aliceId).getAvatarFileId());
+
+        // 另一名会员不受 Alice 频控影响
+        MockMultipartFile bobFile = new MockMultipartFile("file", "bob.png", "image/png", pngBytes);
+        mvc.perform(api(multipart("/api/me/avatar").file(bobFile)).header("Authorization", bobBearer))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void bestEffortCleanupFailureDoesNotBreakAvatarReplaceOrDelete() throws Exception {
+        String aliceBearer = bearerFor(aliceId, "approved");
+        byte[] pngBytes = picture("png", 64, 64);
+
+        mvc.perform(api(multipart("/api/me/avatar").file(
+                        new MockMultipartFile("file", "v1.png", "image/png", pngBytes)))
+                        .header("Authorization", aliceBearer))
+                .andExpect(status().isOk());
+        Long v1Id = members.selectById(aliceId).getAvatarFileId();
+        assertNotNull(v1Id);
+
+        // 模拟存储删除异常：替换与恢复默认主流程仍必须成功
+        doThrow(new IOException("模拟对象存储删除超时")).when(fileStorage).delete(anyString());
+
+        mvc.perform(api(multipart("/api/me/avatar").file(
+                        new MockMultipartFile("file", "v2.png", "image/png", pngBytes)))
+                        .header("Authorization", aliceBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarFileId").isNumber());
+        Long v2Id = members.selectById(aliceId).getAvatarFileId();
+        assertNotNull(v2Id);
+        assertNotEquals(v1Id, v2Id);
+
+        mvc.perform(api(delete("/api/me/avatar")).header("Authorization", aliceBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarFileId").value(nullValue()))
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
+        assertNull(members.selectById(aliceId).getAvatarFileId());
     }
 
     private String bearerFor(long id, String status) {

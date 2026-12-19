@@ -1,6 +1,6 @@
 // 会员头像选择校验、上传与恢复默认（MeView 与 ProfileEditView 共用）。
 import { ref } from 'vue'
-import { showToast } from 'vant'
+import { showConfirmDialog, showToast } from 'vant'
 import { errorMessage } from '@/api/http'
 import { meApi, type AvatarResult } from '@/api/me'
 import { useAuthStore } from '@/stores/auth'
@@ -70,5 +70,18 @@ export function useAvatarUpload() {
     }
   }
 
-  return { uploading, uploadFile, removeAvatar }
+  async function confirmRemoveAvatar(): Promise<boolean> {
+    if (uploading.value) return false
+    try {
+      await showConfirmDialog({
+        title: '恢复默认头像',
+        message: '恢复后将显示昵称首字头像，确定继续？',
+      })
+    } catch {
+      return false
+    }
+    return removeAvatar()
+  }
+
+  return { uploading, uploadFile, removeAvatar, confirmRemoveAvatar }
 }

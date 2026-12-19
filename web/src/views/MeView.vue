@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import { Button, Cell, CellGroup, Icon, Loading, showConfirmDialog } from 'vant'
 import { meApi, type MeSummary } from '@/api/me'
 import { siteApi } from '@/api/site'
+import BottomSheet from '@/components/BottomSheet.vue'
 import MemberAvatar from '@/components/MemberAvatar.vue'
 import { AVATAR_ACCEPT, useAvatarUpload } from '@/composables/useAvatarUpload'
 import { useAuthStore } from '@/stores/auth'
@@ -15,14 +16,31 @@ import { useNotificationStore } from '@/stores/notifications'
 const auth = useAuthStore()
 const notifications = useNotificationStore()
 const router = useRouter()
-const { uploading: avatarUploading, uploadFile: uploadAvatarFile } = useAvatarUpload()
+const { uploading: avatarUploading, uploadFile: uploadAvatarFile, confirmRemoveAvatar } = useAvatarUpload()
 
 const avatarInput = ref<HTMLInputElement | null>(null)
+const avatarMenuOpen = ref(false)
 const canChangeAvatar = computed(() => auth.loggedIn && auth.me?.status !== 'disabled')
+const hasCustomAvatar = computed(() => Boolean(auth.me?.avatarUrl))
 
-function openAvatarPicker() {
+function onAvatarClick() {
+  if (!canChangeAvatar.value || avatarUploading.value) return
+  if (hasCustomAvatar.value) {
+    avatarMenuOpen.value = true
+    return
+  }
+  avatarInput.value?.click()
+}
+
+function chooseNewAvatar() {
+  avatarMenuOpen.value = false
   if (!canChangeAvatar.value || avatarUploading.value) return
   avatarInput.value?.click()
+}
+
+async function onResetAvatar() {
+  avatarMenuOpen.value = false
+  await confirmRemoveAvatar()
 }
 
 async function onAvatarChange(event: Event) {
@@ -99,8 +117,9 @@ async function logout() {
           type="button"
           class="me__avatar-btn"
           :disabled="avatarUploading"
-          :aria-label="avatarUploading ? '正在上传头像' : '更换头像'"
-          @click="openAvatarPicker"
+          :aria-label="avatarUploading ? '正在上传头像' : hasCustomAvatar ? '管理头像' : '更换头像'"
+          :aria-haspopup="hasCustomAvatar ? 'dialog' : undefined"
+          @click="onAvatarClick"
         >
           <MemberAvatar
             :src="auth.me?.avatarUrl"
@@ -220,6 +239,13 @@ async function logout() {
         <Cell title="隐私政策" is-link to="/privacy" />
       </CellGroup>
     </div>
+
+    <BottomSheet v-model:show="avatarMenuOpen" title="头像设置">
+      <div class="avatar-sheet">
+        <Button block type="primary" :loading="avatarUploading" @click="chooseNewAvatar">更换头像</Button>
+        <Button block plain :disabled="avatarUploading" @click="onResetAvatar">恢复默认</Button>
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
@@ -320,6 +346,16 @@ async function logout() {
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.avatar-sheet {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.avatar-sheet :deep(.van-button) {
+  min-height: 44px;
 }
 
 .me__who {
