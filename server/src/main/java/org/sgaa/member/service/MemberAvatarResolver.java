@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.sgaa.common.file.FileStorage;
+import org.sgaa.common.file.ImageUploadService;
 import org.sgaa.common.text.TextRules;
 import org.sgaa.site.entity.UploadFile;
 import org.sgaa.site.mapper.UploadFileMapper;
@@ -59,9 +60,13 @@ public class MemberAvatarResolver {
     }
 
     private String toPublicUrl(UploadFile file) {
-        if (file == null || TextRules.isBlank(file.getPath())) {
+        if (file == null || !ImageUploadService.BIZ_TYPE_AVATAR.equals(file.getBizType())) {
             return null;
         }
-        return storage.publicUrl(file.getPath());
+        String chosen = TextRules.isBlank(file.getThumbPath()) ? file.getPath() : file.getThumbPath();
+        if (TextRules.isBlank(chosen)) {
+            return null;
+        }
+        return storage.publicUrl(chosen);
     }
 }

@@ -2,7 +2,7 @@
 // 资料编辑（SPEC 4.8）：可改昵称、院系专业、手机号、个人简介；姓名与毕业年份只读，提示「如需修改请联系秘书处」。
 // 请求只发送可编辑字段，不提交 realName 或 gradYear（后端亦显式拒绝只读字段变更）。
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Button, CellGroup, Field, Form, Icon, Loading, Skeleton, showConfirmDialog, showToast } from 'vant'
+import { Button, CellGroup, Field, Form, Icon, Loading, Skeleton, showToast } from 'vant'
 import { errorMessage } from '@/api/http'
 import { meApi, type MyProfile } from '@/api/me'
 import { siteApi } from '@/api/site'
@@ -15,7 +15,7 @@ import { checkBio, checkMajor, checkNickname, checkPhone } from '@/utils/profile
 
 const auth = useAuthStore()
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const { uploading: avatarUploading, uploadFile: uploadAvatarFile, removeAvatar } = useAvatarUpload()
+const { uploading: avatarUploading, uploadFile: uploadAvatarFile, confirmRemoveAvatar } = useAvatarUpload()
 
 const avatarInput = ref<HTMLInputElement | null>(null)
 
@@ -45,15 +45,7 @@ async function onAvatarChange(event: Event) {
 
 async function onRemoveAvatar() {
   if (avatarUploading.value || !currentAvatarUrl.value) return
-  try {
-    await showConfirmDialog({
-      title: '恢复默认头像',
-      message: '恢复后将展示暖色首字圆形头像，确定继续？',
-    })
-  } catch {
-    return
-  }
-  const ok = await removeAvatar()
+  const ok = await confirmRemoveAvatar()
   if (ok && profile.value) {
     profile.value = { ...profile.value, avatarUrl: null }
   }
