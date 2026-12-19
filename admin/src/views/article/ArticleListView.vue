@@ -14,6 +14,10 @@ import {
 } from '@/api/articles'
 import { errorMessage } from '@/api/http'
 import type { CategoryItem } from '@/api/site'
+import ActionMenu from '@/components/ActionMenu.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
@@ -130,6 +134,20 @@ function frontUrl(row: AdminArticleItem): string {
   return `/articles/${row.id}`
 }
 
+function moreActions(row: AdminArticleItem) {
+  return [
+    { key: 'pin', label: row.pinned ? '取消置顶' : '置顶', show: canPublish.value },
+    { key: 'view', label: '前台查看', show: row.status === 'published' },
+    { key: 'unpublish', label: '下架', danger: true, show: canPublish.value && row.status === 'published' },
+  ]
+}
+
+function onMore(row: AdminArticleItem, key: string) {
+  if (key === 'pin') void togglePin(row)
+  else if (key === 'view') window.open(frontUrl(row), '_blank', 'noopener')
+  else if (key === 'unpublish') void unpublish(row)
+}
+
 onMounted(() => {
   void loadCategories()
   void load()
@@ -137,11 +155,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">文章与富文本</h1>
-    <el-button v-if="canEdit" type="primary" class="art-primary-btn" @click="openCreate">+ 新建文章</el-button>
-  </div>
-  <p class="muted art-hint">新建的文章默认未上架，上架后前台可见；下架不删除数据，可随时重新上架。</p>
+  <PageHeader title="文章与富文本" description="新建的文章默认未上架，上架后前台可见；下架不删除数据，可随时重新上架。">
+    <el-button v-if="canEdit" type="primary" class="art-primary-btn" @click="openCreate">新建文章</el-button>
+  </PageHeader>
 
   <form class="filter-bar art-filter" @submit.prevent="search">
     <el-select v-model="query.type" placeholder="全部类型" clearable style="width: 150px" @change="search">
@@ -162,7 +178,8 @@ onMounted(() => {
   </form>
 
   <div v-loading="loading" class="panel">
-    <el-table v-if="!narrow" :data="rows" row-key="id" empty-text="暂无文章">
+    <el-table v-if="!narrow" :data="rows" row-key="id">
+      <template #empty><EmptyState description="还没有符合条件的文章" compact /></template>
       <el-table-column label="文章" min-width="280">
         <template #default="{ row }">
           <div class="art-title-cell">
@@ -170,7 +187,7 @@ onMounted(() => {
             <div class="art-title-cell__text">
               <strong>{{ row.title }}</strong>
               <span class="art-marks">
-                <span v-if="row.pinned" class="art-mark art-mark--pin">置顶</span>
+                <StatusTag v-if="row.pinned" status="pinned" />
                 <span>{{ row.type === 'wechat' ? '公众号' : '站内富文本' }}</span>
                 <span v-if="row.authorName">· {{ row.authorName }}</span>
               </span>
@@ -181,9 +198,9 @@ onMounted(() => {
       <el-table-column label="分类" width="110">
         <template #default="{ row }">{{ row.categoryName ?? '—' }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="90">
+      <el-table-column label="状态" width="104">
         <template #default="{ row }">
-          <span class="art-status" :class="`art-status--${row.status}`">{{ STATUS_LABELS[row.status as ArticleStatus] }}</span>
+          <StatusTag :status="row.status" :label="STATUS_LABELS[row.status as ArticleStatus]" />
         </template>
       </el-table-column>
       <el-table-column label="阅读 / 赞 / 藏 / 评" width="150">
@@ -197,32 +214,27 @@ onMounted(() => {
       <el-table-column label="更新时间" width="148">
         <template #default="{ row }">{{ formatTime(row.updateTime ?? row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
+      <el-table-column label="操作" width="176" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button v-if="canEdit" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <template v-if="canPublish">
-              <el-button v-if="row.status === 'published'" link type="warning" :loading="acting === row.id"
-                @click="unpublish(row)">下架</el-button>
-              <el-button v-else link type="success" :loading="acting === row.id" @click="publish(row)">上架</el-button>
-              <el-button link @click="togglePin(row)">{{ row.pinned ? '取消置顶' : '置顶' }}</el-button>
-            </template>
-            <el-link v-if="row.status === 'published'" :href="frontUrl(row)" target="_blank" rel="noopener"
-              :underline="false" type="info">前台查看</el-link>
+            <el-button v-if="canPublish && row.status !== 'published'" link type="primary" :loading="acting === row.id"
+              @click="publish(row)">上架</el-button>
+            <ActionMenu :items="moreActions(row)" :disabled="acting === row.id" @select="onMore(row, $event)" />
           </div>
         </template>
       </el-table-column>
     </el-table>
 
     <div v-else class="art-cards">
-      <p v-if="!rows.length" class="art-empty muted">暂无文章</p>
+      <EmptyState v-if="!rows.length && !loading" description="还没有符合条件的文章" compact />
       <article v-for="row in rows" :key="row.id" class="art-card">
         <div class="art-card__top">
           <strong class="art-card__title">{{ row.title }}</strong>
-          <span class="art-status" :class="`art-status--${row.status}`">{{ STATUS_LABELS[row.status] }}</span>
+          <StatusTag :status="row.status" :label="STATUS_LABELS[row.status]" />
         </div>
         <div class="art-card__meta muted">
-          <span v-if="row.pinned" class="art-mark art-mark--pin">置顶</span>
+          <StatusTag v-if="row.pinned" status="pinned" />
           <span>{{ row.type === 'wechat' ? '公众号' : '站内富文本' }}</span>
           <span v-if="row.categoryName">{{ row.categoryName }}</span>
           <span>阅读 {{ row.viewCount }} · 赞 {{ row.likeCount }} · 评 {{ row.commentCount }}</span>
@@ -231,9 +243,9 @@ onMounted(() => {
         <div class="art-card__actions">
           <el-button v-if="canEdit" size="small" plain @click="openEdit(row)">编辑</el-button>
           <template v-if="canPublish">
-            <el-button v-if="row.status === 'published'" size="small" plain type="warning"
+            <el-button v-if="row.status === 'published'" size="small" plain type="danger"
               :loading="acting === row.id" @click="unpublish(row)">下架</el-button>
-            <el-button v-else size="small" plain type="success" :loading="acting === row.id"
+            <el-button v-else size="small" plain type="primary" :loading="acting === row.id"
               @click="publish(row)">上架</el-button>
             <el-button size="small" plain @click="togglePin(row)">{{ row.pinned ? '取消置顶' : '置顶' }}</el-button>
           </template>
@@ -252,10 +264,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.art-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-}
-
 .art-filter__btns {
   display: flex;
   gap: var(--space-2);
@@ -297,33 +305,11 @@ onMounted(() => {
 .art-marks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-2);
+  align-items: center;
+  gap: 2px var(--space-2);
+  margin-top: 2px;
   color: var(--text-muted);
   font-size: var(--fs-xs);
-}
-
-.art-mark--pin {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.art-status {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.art-status--published {
-  color: var(--ok-text);
-  background: var(--ok-bg);
-}
-
-.art-status--unpublished {
-  color: var(--off-text);
-  background: var(--off-bg);
 }
 
 .art-num {
@@ -336,11 +322,6 @@ onMounted(() => {
   flex-direction: column;
 }
 
-.art-empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-}
 
 .art-card {
   padding: var(--space-4);

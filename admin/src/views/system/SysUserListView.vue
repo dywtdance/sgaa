@@ -9,6 +9,9 @@ import StatusTag from '@/components/StatusTag.vue'
 import TempPasswordDialog from '@/components/TempPasswordDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import ActionMenu from '@/components/ActionMenu.vue'
 
 const auth = useAuthStore()
 
@@ -172,6 +175,21 @@ async function resetPassword(row: SysUser) {
 const isSelf = (row: SysUser) => row.id === auth.me?.id
 const canAssign = computed(() => auth.can('role:assign'))
 
+/** 编辑之外的操作收进「更多」；停用标红，处理函数里仍有二次确认 */
+function moreActions(row: SysUser) {
+  return [
+    { key: 'roles', label: '分配角色', show: canAssign.value },
+    { key: 'reset', label: '重置密码', show: auth.can('sys-user:reset-password') },
+    { key: 'status', label: row.status === 'enabled' ? '停用' : '启用', danger: row.status === 'enabled', show: auth.can('sys-user:disable') },
+  ]
+}
+
+function onMore(row: SysUser, key: string) {
+  if (key === 'roles') openRoles(row)
+  else if (key === 'reset') void resetPassword(row)
+  else if (key === 'status') void toggleStatus(row)
+}
+
 onMounted(() => {
   void load()
   if (auth.can(['role:assign', 'role:view', 'sys-user:view'])) void loadRoleOptions()
@@ -179,10 +197,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">后台账号</h1>
+  <PageHeader title="后台账号" description="管理校友会工作人员的后台账号、角色与登录状态。">
     <el-button v-perm="'sys-user:edit'" type="primary" @click="openCreate">新建账号</el-button>
-  </div>
+  </PageHeader>
 
   <form class="filter-bar" @submit.prevent="search">
     <el-input v-model="query.keyword" placeholder="登录名或姓名" clearable style="width: 220px" @clear="search" />
@@ -194,7 +211,8 @@ onMounted(() => {
   </form>
 
   <div class="panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的账号">
+    <el-table v-loading="loading" :data="rows" row-key="id" >
+      <template #empty><EmptyState description="没有符合条件的账号" compact /></template>
       <el-table-column label="登录名" prop="username" min-width="120" />
       <el-table-column label="姓名" min-width="110">
         <template #default="{ row }">
@@ -220,24 +238,11 @@ onMounted(() => {
           <span v-else class="muted">从未登录</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" min-width="240">
+      <el-table-column label="操作" width="168">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button v-if="auth.can('sys-user:edit')" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <template v-if="!isSelf(row)">
-              <el-button v-if="canAssign" link type="primary" @click="openRoles(row)">分配角色</el-button>
-              <el-button v-if="auth.can('sys-user:reset-password')" link type="primary" @click="resetPassword(row)">
-                重置密码
-              </el-button>
-              <el-button
-                v-if="auth.can('sys-user:disable')"
-                link
-                :type="row.status === 'enabled' ? 'danger' : 'primary'"
-                @click="toggleStatus(row)"
-              >
-                {{ row.status === 'enabled' ? '停用' : '启用' }}
-              </el-button>
-            </template>
+            <ActionMenu v-if="!isSelf(row)" :items="moreActions(row)" @select="onMore(row, $event)" />
           </div>
         </template>
       </el-table-column>

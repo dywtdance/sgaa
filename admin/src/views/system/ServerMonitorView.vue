@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { errorMessage } from '@/api/http'
 import { monitorApi, type MonitorDependency, type MonitorSnapshot } from '@/api/system'
+import PageHeader from '@/components/PageHeader.vue'
 
 const REFRESH_MS = 10_000
 
@@ -101,14 +102,13 @@ const poolRatio = computed(() => {
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">服务监控</h1>
+  <PageHeader title="服务监控" description="服务器资源与各项服务的运行状况，便于及时发现异常。">
     <div class="monitor__tools">
       <span v-if="data" class="muted monitor__time">采样于 {{ time(data.sampledAt).slice(11) }}</span>
       <el-switch v-model="autoRefresh" active-text="每 10 秒刷新" />
       <el-button :loading="loading" @click="load">刷新</el-button>
     </div>
-  </div>
+  </PageHeader>
 
   <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" class="monitor__alert" />
   <el-alert v-if="data?.serverError" :title="data.serverError" type="warning" show-icon :closable="false"

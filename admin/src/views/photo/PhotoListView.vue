@@ -12,6 +12,10 @@ import {
   type PhotoStatus,
 } from '@/api/photos'
 import ImageUpload from '@/components/ImageUpload.vue'
+import ActionMenu from '@/components/ActionMenu.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAuthStore } from '@/stores/auth'
 
@@ -238,6 +242,18 @@ async function toggleStatus(row: AdminPhotoItem) {
   }
 }
 
+function moreActions(row: AdminPhotoItem) {
+  return [
+    { key: 'sort', label: '调整排序', show: canEdit.value },
+    { key: 'unpublish', label: '下架', danger: true, show: canPublish.value && row.status === 'published' },
+  ]
+}
+
+function onMore(row: AdminPhotoItem, key: string) {
+  if (key === 'sort') openSort(row)
+  else if (key === 'unpublish') void toggleStatus(row)
+}
+
 onMounted(() => {
   void loadCategories()
   void load()
@@ -245,13 +261,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">照片墙管理</h1>
+  <PageHeader title="照片墙管理" description="上传与整理前台照片墙；排序值越小越靠前，未上架的照片不会在前台展示。">
     <el-button v-if="canEdit" type="primary" class="photo-primary-btn" @click="openCreate">上传照片</el-button>
-  </div>
-  <p class="muted photo-hint">
-    管理前台照片墙的上传、分类、排序与上下架；排序值越小越靠前，未上架照片不会在前台展示。
-  </p>
+  </PageHeader>
 
   <form class="filter-bar photo-filter" @submit.prevent="search">
     <el-select v-model="query.categoryId" placeholder="全部分类" clearable style="width: 150px" @change="search">
@@ -274,7 +286,8 @@ onMounted(() => {
   </form>
 
   <div v-loading="loading" class="panel">
-    <el-table v-if="!narrow" :data="rows" row-key="id" empty-text="暂无照片">
+    <el-table v-if="!narrow" :data="rows" row-key="id">
+      <template #empty><EmptyState description="还没有符合条件的照片" compact /></template>
       <el-table-column label="照片" width="84">
         <template #default="{ row }">
           <a
@@ -307,33 +320,24 @@ onMounted(() => {
         </template>
       </el-table-column>
       <el-table-column label="排序" prop="sort" width="66" />
-      <el-table-column label="状态" width="84">
+      <el-table-column label="状态" width="104">
         <template #default="{ row }">
-          <span class="pub-tag" :class="row.status === 'published' ? 'pub-tag--on' : 'pub-tag--off'">
-            {{ row.status === 'published' ? '已上架' : '已下架' }}
-          </span>
+          <StatusTag :status="row.status" :label="row.status === 'published' ? '已上架' : '已下架'" />
         </template>
       </el-table-column>
-      <el-table-column v-if="canEdit || canPublish" label="操作" width="152">
+      <el-table-column v-if="canEdit || canPublish" label="操作" width="176">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button v-if="canEdit" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="canEdit" link @click="openSort(row)">调序</el-button>
-            <el-button
-              v-if="canPublish"
-              link
-              :type="row.status === 'published' ? 'warning' : 'success'"
-              @click="toggleStatus(row)"
-            >
-              {{ row.status === 'published' ? '下架' : '上架' }}
-            </el-button>
+            <el-button v-if="canPublish && row.status !== 'published'" link type="primary" @click="toggleStatus(row)">上架</el-button>
+            <ActionMenu :items="moreActions(row)" @select="onMore(row, $event)" />
           </div>
         </template>
       </el-table-column>
     </el-table>
 
     <div v-else class="photo-cards">
-      <p v-if="!rows.length" class="photo-empty muted">暂无照片</p>
+      <EmptyState v-if="!rows.length && !loading" description="还没有符合条件的照片" compact />
       <article v-for="row in rows" :key="row.id" class="photo-card">
         <div class="photo-card__body">
           <a
@@ -349,9 +353,7 @@ onMounted(() => {
           <div class="photo-card__info">
             <div class="photo-card__top">
               <strong class="photo-card__title">{{ row.title }}</strong>
-              <span class="pub-tag" :class="row.status === 'published' ? 'pub-tag--on' : 'pub-tag--off'">
-                {{ row.status === 'published' ? '已上架' : '已下架' }}
-              </span>
+              <StatusTag :status="row.status" :label="row.status === 'published' ? '已上架' : '已下架'" />
             </div>
             <div class="photo-card__meta muted">
               <span>{{ row.categoryName || '未分类' }}</span>
@@ -368,7 +370,7 @@ onMounted(() => {
             v-if="canPublish"
             size="small"
             plain
-            :type="row.status === 'published' ? 'warning' : 'success'"
+            :type="row.status === 'published' ? 'danger' : 'primary'"
             @click="toggleStatus(row)"
           >
             {{ row.status === 'published' ? '下架' : '上架' }}
@@ -469,9 +471,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.photo-hint {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-}
 
 .photo-filter__btns {
   display: flex;
@@ -517,35 +516,14 @@ onMounted(() => {
   font-size: var(--fs-xs);
 }
 
-.pub-tag {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  white-space: nowrap;
-}
 
-.pub-tag--on {
-  color: var(--ok-text);
-  background: var(--ok-bg);
-}
 
-.pub-tag--off {
-  color: var(--off-text);
-  background: var(--off-bg);
-}
 
 .photo-cards {
   display: flex;
   flex-direction: column;
 }
 
-.photo-empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-}
 
 .photo-card {
   padding: var(--space-4);

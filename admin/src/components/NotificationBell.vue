@@ -8,6 +8,7 @@ import { Bell } from '@element-plus/icons-vue'
 import { errorMessage } from '@/api/http'
 import { notificationApi, type AdminNotification } from '@/api/notifications'
 import { formatTime } from '@/utils/labels'
+import EmptyState from './EmptyState.vue'
 
 const PAGE_SIZE = 20
 const POLL_MS = 120_000
@@ -115,7 +116,7 @@ watch(() => route.fullPath, () => void refreshUnread())
     </template>
 
     <div v-loading="loading && items.length === 0">
-      <el-empty v-if="!loading && items.length === 0" description="还没有通知" :image-size="80" />
+      <EmptyState v-if="!loading && items.length === 0" description="还没有通知" compact />
       <ul v-else class="notices">
         <li v-for="item in items" :key="item.id">
           <button type="button" class="notice" :class="{ 'notice--unread': !item.read }" @click="select(item)">
@@ -143,14 +144,28 @@ watch(() => route.fullPath, () => void refreshUnread())
 }
 
 .bell :deep(.el-badge__content) {
-  top: 8px;
-  right: 10px;
+  top: 6px;
+  right: 8px;
+  border: 2px solid var(--bg);
+  background: var(--accent);
+  font-family: var(--num);
 }
 
 .bell__button {
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--text-secondary);
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink2);
+}
+
+.bell__button:hover {
+  border-color: var(--line2);
+  background: var(--paper);
+  color: var(--accent);
 }
 
 .drawer-head {
@@ -162,9 +177,10 @@ watch(() => route.fullPath, () => void refreshUnread())
 
 .drawer-head__title {
   margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
   font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--text-strong);
+  font-weight: 700;
 }
 
 .notices {
@@ -176,14 +192,20 @@ watch(() => route.fullPath, () => void refreshUnread())
 .notice {
   display: block;
   width: 100%;
-  padding: var(--space-3) 0;
+  padding: 12px 10px;
   border: none;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 8px;
+  transition: background-color 0.15s var(--ease-out);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.notice:hover {
+  background: #faf5ec;
 }
 
 .notice:hover .notice__title {

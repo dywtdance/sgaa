@@ -8,6 +8,8 @@ import { errorMessage } from '@/api/http'
 import { roleApi, type PermissionItem, type PermissionNode, type Role, type Status } from '@/api/system'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
+import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const auth = useAuthStore()
 const canEdit = computed(() => auth.can('role:edit'))
@@ -197,13 +199,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">角色管理</h1>
+  <PageHeader title="角色管理" description="为不同岗位配置可用的菜单与操作，再把角色分配给后台账号。">
     <el-button v-perm="'role:edit'" type="primary" @click="openCreate">新建角色</el-button>
-  </div>
+  </PageHeader>
 
   <div class="panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="还没有角色">
+    <el-table v-loading="loading" :data="rows" row-key="id" >
+      <template #empty><EmptyState description="还没有角色" compact /></template>
       <el-table-column label="名称" min-width="140">
         <template #default="{ row }">
           {{ row.name }}
@@ -216,7 +218,7 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column label="账号数" prop="userCount" width="90" />
-      <el-table-column label="状态" width="100">
+      <el-table-column label="状态" width="104">
         <template #default="{ row }"><StatusTag :status="row.status" /></template>
       </el-table-column>
       <el-table-column label="操作" width="140">
