@@ -65,6 +65,7 @@ public class MemberCenterService {
     private final ArticleMapper articles;
     private final GuestbookPostMapper guestbookPosts;
     private final CategoryMapper categories;
+    private final MemberAvatarResolver avatarResolver;
     private final Clock clock;
 
     public MemberCenterDto.Summary summary(long memberId) {
@@ -222,6 +223,7 @@ public class MemberCenterService {
         }
         boolean wechatBound = wechats.exists(
                 new LambdaQueryWrapper<MemberWechat>().eq(MemberWechat::getMemberId, memberId));
+        String avatarUrl = avatarResolver.resolve(m.getAvatarFileId());
         return new MemberCenterDto.Profile(
                 m.getId(),
                 m.getUsername(),
@@ -234,7 +236,8 @@ public class MemberCenterService {
                 m.getEmailVerifiedAt() != null,
                 m.getBio() == null ? "" : m.getBio(),
                 wechatBound,
-                m.getStatus());
+                m.getStatus(),
+                avatarUrl);
     }
 
     /**

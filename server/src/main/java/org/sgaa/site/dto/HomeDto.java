@@ -92,6 +92,7 @@ public final class HomeDto {
             long id,
             String categoryName,
             String authorName,
+            String authorAvatarUrl,
             boolean staff,
             String content,
             int commentCount,

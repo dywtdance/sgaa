@@ -18,14 +18,15 @@ public final class GuestbookDto {
     /**
      * 公开主留言及附带的公开回复列表。
      *
-     * @param authorName   「昵称 · 2016 届」
-     * @param staff        作者是后台人员（以关联的会员账号发言），前台显示「管理员」标记
-     * @param mine         是当前会员自己发的
-     * @param commentCount 公开回复总数
-     * @param comments     公开回复列表（按发布时间正序）
+     * @param authorName      「昵称 · 2016 届」
+     * @param authorAvatarUrl 作者头像地址；未设置时为 null
+     * @param staff           作者是后台人员（以关联的会员账号发言），前台显示「管理员」标记
+     * @param mine            是当前会员自己发的
+     * @param commentCount    公开回复总数
+     * @param comments        公开回复列表（按发布时间正序）
      */
-    public record PostItem(long id, Long categoryId, String categoryName, String authorName, boolean staff,
-            boolean mine, String content, int commentCount, List<CommentDto.Item> comments,
+    public record PostItem(long id, Long categoryId, String categoryName, String authorName, String authorAvatarUrl,
+            boolean staff, boolean mine, String content, int commentCount, List<CommentDto.Item> comments,
             LocalDateTime createTime) {
     }
 

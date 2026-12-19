@@ -134,7 +134,7 @@ class MemberPasswordResetTest {
         emailCodeService = new EmailCodeService(codeStore, counter, captchaService, mailService);
         authService = new MemberAuthService(memberMapper, mock(MemberWechatMapper.class), ENCODER, captchaService,
                 emailCodeService, counter, new LoginAttemptGuard(counter), jwtTokenService, refreshTokenService,
-                principalService, notifications, clock);
+                principalService, notifications, mock(MemberAvatarResolver.class), clock);
 
         memberTable.add(member(1L, USERNAME, EMAIL, OLD_PASSWORD, "approved", LocalDateTime.now(clock).minusDays(10),
                 false, null));

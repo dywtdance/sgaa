@@ -11,6 +11,7 @@ import BottomSheet from '@/components/BottomSheet.vue'
 import ContentList from '@/components/ContentList.vue'
 import ContentSkeleton from '@/components/ContentSkeleton.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import MemberAvatar from '@/components/MemberAvatar.vue'
 import PhotoLightbox from '@/components/PhotoLightbox.vue'
 import SectionHeading from '@/components/SectionHeading.vue'
 import ArticleCard from '@/components/article/ArticleCard.vue'
@@ -588,6 +589,7 @@ watch(
               <li v-for="post in home.latestGuestbook" :key="post.id">
                 <RouterLink to="/guestbook" class="gb-item">
                   <span class="gb-head">
+                    <MemberAvatar :src="post.authorAvatarUrl" :name="post.authorName" :size="24" />
                     <strong class="gb-author">{{ post.authorName }}</strong>
                     <span v-if="post.staff" class="mark">管理员</span>
                     <span v-if="post.categoryName" class="gb-cat">{{ post.categoryName }}</span>

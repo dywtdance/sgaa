@@ -260,8 +260,8 @@ public class HomeService {
         List<GuestbookDto.PostItem> rows = guestbookService.page(null, null, 1, HomeRules.GUESTBOOK_LIMIT).records();
         return rows.stream()
                 .map(p -> new HomeDto.GuestbookExcerpt(
-                        p.id(), p.categoryName(), p.authorName(), p.staff(), p.content(), p.commentCount(),
-                        p.createTime()))
+                        p.id(), p.categoryName(), p.authorName(), p.authorAvatarUrl(), p.staff(), p.content(),
+                        p.commentCount(), p.createTime()))
                 .toList();
     }
 

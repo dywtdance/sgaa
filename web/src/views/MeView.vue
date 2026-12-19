@@ -4,15 +4,34 @@
 // 每次进入本页重新读取账号信息与汇总数：审核通过、驳回、停用或新增报名/收藏/留言后立即同步。
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button, Cell, CellGroup, showConfirmDialog } from 'vant'
+import { Button, Cell, CellGroup, Icon, Loading, showConfirmDialog } from 'vant'
 import { meApi, type MeSummary } from '@/api/me'
 import { siteApi } from '@/api/site'
+import MemberAvatar from '@/components/MemberAvatar.vue'
+import { AVATAR_ACCEPT, useAvatarUpload } from '@/composables/useAvatarUpload'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
 const auth = useAuthStore()
 const notifications = useNotificationStore()
 const router = useRouter()
+const { uploading: avatarUploading, uploadFile: uploadAvatarFile } = useAvatarUpload()
+
+const avatarInput = ref<HTMLInputElement | null>(null)
+const canChangeAvatar = computed(() => auth.loggedIn && auth.me?.status !== 'disabled')
+
+function openAvatarPicker() {
+  if (!canChangeAvatar.value || avatarUploading.value) return
+  avatarInput.value?.click()
+}
+
+async function onAvatarChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  await uploadAvatarFile(file)
+}
 
 const summary = ref<MeSummary | null>(null)
 const secretaryEmail = ref('')
@@ -75,7 +94,43 @@ async function logout() {
 <template>
   <div class="container me">
     <section class="me__identity">
-      <div class="me__avatar" aria-hidden="true">{{ (auth.me?.nickname ?? '游').slice(0, 1) }}</div>
+      <div v-if="canChangeAvatar" class="me__avatar-box">
+        <button
+          type="button"
+          class="me__avatar-btn"
+          :disabled="avatarUploading"
+          :aria-label="avatarUploading ? '正在上传头像' : '更换头像'"
+          @click="openAvatarPicker"
+        >
+          <MemberAvatar
+            :src="auth.me?.avatarUrl"
+            :name="auth.me?.nickname ?? '游'"
+            :size="56"
+            :alt="`${auth.me?.nickname ?? '会员'}的头像`"
+          />
+          <span v-if="avatarUploading" class="me__avatar-mask me__avatar-mask--loading" aria-hidden="true">
+            <Loading size="18" color="#fff" />
+          </span>
+          <span v-else class="me__avatar-mask me__avatar-mask--hover" aria-hidden="true">更换</span>
+          <span class="me__avatar-badge" aria-hidden="true">
+            <Icon name="photograph" />
+          </span>
+        </button>
+        <input
+          ref="avatarInput"
+          type="file"
+          :accept="AVATAR_ACCEPT"
+          class="me__avatar-input"
+          tabindex="-1"
+          @change="onAvatarChange"
+        />
+      </div>
+      <MemberAvatar
+        v-else
+        :src="auth.me?.avatarUrl"
+        :name="auth.me?.nickname ?? '游'"
+        :size="56"
+      />
       <div v-if="auth.me" class="me__who">
         <div class="me__name-row">
           <h1 class="me__name">{{ auth.me.nickname }}</h1>
@@ -181,16 +236,90 @@ async function logout() {
   padding: var(--space-4) 0;
 }
 
-.me__avatar {
-  display: grid;
-  place-items: center;
+.me__avatar-box {
+  position: relative;
   flex: 0 0 56px;
+}
+
+.me__avatar-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 56px;
   height: 56px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font: 700 var(--fs-lg)/1 var(--serif);
+  background: transparent;
+  cursor: pointer;
+}
+
+.me__avatar-btn:disabled {
+  cursor: progress;
+}
+
+.me__avatar-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.me__avatar-mask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(28, 25, 23, 0.5);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.me__avatar-mask--hover {
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .me__avatar-btn:hover:not(:disabled) .me__avatar-mask--hover {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me__avatar-mask--hover {
+    transition: none;
+  }
+}
+
+.me__avatar-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--line2);
+  color: var(--ink2);
+  box-shadow: var(--sh1);
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.me__avatar-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .me__who {

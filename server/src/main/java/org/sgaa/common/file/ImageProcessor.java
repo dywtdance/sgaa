@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Locale;
+import java.util.Set;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -23,7 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 /** 读取受限的原文件，按内容识别图片，在任何写入前完成解码和缩图。 */
 final class ImageProcessor {
-    private static final int MAX_BYTES = 10 * 1024 * 1024;
+    static final int DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+    static final Set<String> DEFAULT_MIMES = Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
     private static final int THUMB_EDGE = 480;
     private static final float JPEG_QUALITY = 0.90f;
 
@@ -32,10 +34,14 @@ final class ImageProcessor {
     private ImageProcessor() {}
 
     static Image prepare(MultipartFile file) throws IOException {
+        return prepare(file, DEFAULT_MAX_BYTES, DEFAULT_MIMES);
+    }
+
+    static Image prepare(MultipartFile file, int maxBytes, Set<String> allowedMimes) throws IOException {
         if (file == null || file.isEmpty()) {
             throw BizException.badRequest("请选择非空图片");
         }
-        checkSize(file.getSize());
+        checkSize(file.getSize(), maxBytes);
         String name = file.getOriginalFilename();
         name = name == null ? "" : name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
         if (name.length() > 255 || name.lastIndexOf('.') <= 0 || name.chars().anyMatch(Character::isISOControl)) {
@@ -46,16 +52,20 @@ final class ImageProcessor {
             extension = "jpg";
         }
         if (!extension.equals(StoragePaths.imageExtension(file.getContentType()).orElse("")) || extension.isEmpty()) {
-            throw invalid();
+            throw invalid(allowedMimes);
+        }
+
+        String mime = "image/" + ("jpg".equals(extension) ? "jpeg" : extension);
+        if (!allowedMimes.contains(mime)) {
+            throw invalid(allowedMimes);
         }
 
         byte[] bytes;
         try (var input = file.getInputStream()) {
-            bytes = input.readNBytes(MAX_BYTES + 1);
+            bytes = input.readNBytes(maxBytes + 1);
         }
-        checkSize(bytes.length);
-        String mime = "image/" + ("jpg".equals(extension) ? "jpeg" : extension);
-        BufferedImage decoded = decode(bytes, mime);
+        checkSize(bytes.length, maxBytes);
+        BufferedImage decoded = decode(bytes, mime, allowedMimes);
         int orientation = ExifMetadata.readOrientation(bytes, mime);
         boolean preserveAlpha = !"image/jpeg".equals(mime);
         BufferedImage oriented = ExifMetadata.applyOrientation(decoded, orientation, preserveAlpha);
@@ -125,31 +135,35 @@ final class ImageProcessor {
         return output.toByteArray();
     }
 
-    private static void checkSize(long size) {
-        if (size > MAX_BYTES) {
-            throw new BizException(ErrorCode.FILE_TOO_LARGE, "单张图片不能超过 10 MB");
+    private static void checkSize(long size, int maxBytes) {
+        if (size > maxBytes) {
+            int maxMb = Math.max(1, maxBytes / (1024 * 1024));
+            throw new BizException(ErrorCode.FILE_TOO_LARGE, "单张图片不能超过 " + maxMb + " MB");
         }
     }
 
-    private static BizException invalid() {
-        return BizException.badRequest("图片格式无效或与扩展名不符，请选择 JPEG、PNG、GIF 或 WebP 图片");
+    private static BizException invalid(Set<String> allowedMimes) {
+        if (allowedMimes.contains("image/gif")) {
+            return BizException.badRequest("图片格式无效或与扩展名不符，请选择 JPEG、PNG、GIF 或 WebP 图片");
+        }
+        return BizException.badRequest("图片格式无效或与扩展名不符，请选择 JPEG、PNG 或 WebP 图片");
     }
 
-    private static BufferedImage decode(byte[] bytes, String mime) {
+    private static BufferedImage decode(byte[] bytes, String mime, Set<String> allowedMimes) {
         // ImageIO 可容忍部分截断，先核对文件结束标记或 RIFF 容器长度。
         if (bytes.length < 12 || !complete(bytes, mime)) {
-            throw invalid();
+            throw invalid(allowedMimes);
         }
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             // getImageReaders 根据输入流的魔数选择解码器，不依赖客户端的 MIME 和文件名。
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
-                throw invalid();
+                throw invalid(allowedMimes);
             }
             ImageReader reader = readers.next();
             try {
                 if (!mime.equals("image/" + reader.getFormatName().toLowerCase(Locale.ROOT))) {
-                    throw invalid();
+                    throw invalid(allowedMimes);
                 }
                 reader.setInput(input, true, true);
                 int width = reader.getWidth(0);
@@ -165,7 +179,7 @@ final class ImageProcessor {
         } catch (BizException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            throw invalid();
+            throw invalid(allowedMimes);
         }
     }
 

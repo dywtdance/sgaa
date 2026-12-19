@@ -72,6 +72,7 @@ public class MemberAuthService {
     private final RefreshTokenService refreshTokenService;
     private final MemberPrincipalService principalService;
     private final NotificationService notifications;
+    private final MemberAvatarResolver avatarResolver;
     private final Clock clock;
 
     private volatile String dummyHash;
@@ -125,9 +126,10 @@ public class MemberAuthService {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
         boolean wechatBound = wechatMapper.exists(new LambdaQueryWrapper<MemberWechat>().eq(MemberWechat::getMemberId, m.getId()));
+        String avatarUrl = avatarResolver.resolve(m.getAvatarFileId());
         return new MemberAuthDto.Me(m.getId(), m.getUsername(), m.getNickname(), displayName(m.getNickname(), m.getGradYear()),
                 m.getRealName(), m.getGradYear(), m.getMajor(), m.getStatus(), m.getRejectReason(),
-                Boolean.TRUE.equals(m.getMustChangePassword()), m.getEmailVerifiedAt() != null, wechatBound);
+                Boolean.TRUE.equals(m.getMustChangePassword()), m.getEmailVerifiedAt() != null, wechatBound, avatarUrl);
     }
 
     /** 修改自己的密码：作废全部 refresh token（其他设备需重新登录），为当前设备签发新令牌。 */

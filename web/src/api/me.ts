@@ -55,6 +55,12 @@ export interface MyProfile {
   bio: string
   wechatBound: boolean
   status: MemberStatus
+  avatarUrl: string | null
+}
+
+export interface AvatarResult {
+  avatarFileId: number | null
+  avatarUrl: string | null
 }
 
 export interface UpdateProfileForm {
@@ -74,4 +80,10 @@ export const meApi = {
     http.get<PageResult<MyContentItem>>('/me/contents', { page, size }),
   profile: () => http.get<MyProfile>('/me/profile'),
   updateProfile: (form: UpdateProfileForm) => http.put<MyProfile>('/me/profile', form),
+  uploadAvatar: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http.upload<AvatarResult>('/me/avatar', form)
+  },
+  deleteAvatar: () => http.delete<AvatarResult>('/me/avatar'),
 }

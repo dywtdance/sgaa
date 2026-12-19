@@ -53,6 +53,7 @@ import org.sgaa.member.mapper.MemberCenterQueryMapper;
 import org.sgaa.member.mapper.MemberMapper;
 import org.sgaa.member.mapper.MemberWechatMapper;
 import org.sgaa.member.security.MemberPrincipal;
+import org.sgaa.member.service.MemberAvatarResolver;
 import org.sgaa.member.service.MemberCenterService;
 import org.sgaa.member.service.MemberPrincipalService;
 import org.sgaa.site.mapper.CategoryMapper;
@@ -217,11 +218,16 @@ class MemberCenterApiTest {
         }
 
         @Bean
+        MemberAvatarResolver memberAvatarResolver(SqlSessionTemplate s, FileStorage storage) {
+            return new MemberAvatarResolver(s.getMapper(UploadFileMapper.class), storage);
+        }
+
+        @Bean
         MemberCenterService memberCenterService(MemberMapper members, MemberWechatMapper wechats,
                 MemberCenterQueryMapper queries, ArticleQueryService articleQuery, ArticleMapper articles,
-                GuestbookPostMapper posts, CategoryMapper categories) {
+                GuestbookPostMapper posts, CategoryMapper categories, MemberAvatarResolver avatarResolver) {
             return new MemberCenterService(members, wechats, queries, articleQuery, articles, posts, categories,
-                    TestAuth.fixedClock());
+                    avatarResolver, TestAuth.fixedClock());
         }
     }
 

@@ -12,11 +12,12 @@ public final class CommentDto {
     }
 
     /**
-     * @param authorName 「昵称 · 2016 届」
-     * @param staff      作者是后台人员（以关联的会员账号发言），前台显示「管理员」标记（docs/database.md 4.5）
-     * @param mine       是当前会员自己发的
+     * @param authorName      「昵称 · 2016 届」
+     * @param authorAvatarUrl 作者头像地址；未设置时为 null
+     * @param staff           作者是后台人员（以关联的会员账号发言），前台显示「管理员」标记（docs/database.md 4.5）
+     * @param mine            是当前会员自己发的
      */
-    public record Item(long id, String authorName, boolean staff, boolean mine, String content,
+    public record Item(long id, String authorName, String authorAvatarUrl, boolean staff, boolean mine, String content,
             LocalDateTime createTime) {
     }
 

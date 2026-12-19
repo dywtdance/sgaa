@@ -20,6 +20,7 @@ import MemberGateSheet from '@/components/article/MemberGateSheet.vue'
 import ShareActions from '@/components/article/ShareActions.vue'
 import ContentSkeleton from '@/components/ContentSkeleton.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import MemberAvatar from '@/components/MemberAvatar.vue'
 import TopBar from '@/components/TopBar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatCount, formatDate, formatShortTime } from '@/utils/format'
@@ -305,6 +306,7 @@ watch(id, load, { immediate: true })
           <ol class="comment-list">
             <li v-for="c in comments" :key="c.id" class="comment">
               <p class="comment__head">
+                <MemberAvatar :src="c.authorAvatarUrl" :name="c.authorName" :size="28" />
                 <strong>{{ c.authorName }}</strong>
                 <span v-if="c.staff" class="mark">管理员</span>
                 <span v-if="c.mine" class="mine">我</span>
@@ -364,11 +366,18 @@ watch(id, load, { immediate: true })
   -webkit-box-orient: vertical;
 }
 
-.kicker, .meta, .comment__head {
+.kicker, .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
+}
+
+.comment__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
 .kicker {

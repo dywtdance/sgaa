@@ -59,6 +59,7 @@ export interface Reaction {
 export interface ArticleComment {
   id: number
   authorName: string
+  authorAvatarUrl: string | null
   /** 作者同时是在用的后台账号，显示「管理员」标记 */
   staff: boolean
   mine: boolean
